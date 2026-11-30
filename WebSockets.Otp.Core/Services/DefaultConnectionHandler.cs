@@ -81,7 +81,7 @@ public sealed class DefaultConnectionHandler(
         IWsConnection connection, IMessageSerializer serializer, HttpContext context,
         WebSocket socket, WsOptions options, CancellationToken token)
     {
-        var globalContext = contextFactory.CreateGlobal(connection, context, socket);
+        var globalContext = contextFactory.Create(connection, context, socket);
         try
         {
             options.OnConnected?.Invoke(globalContext);

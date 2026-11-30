@@ -8,7 +8,7 @@ namespace WebSockets.Otp.Core.Services;
 
 public sealed class DefaultContextFactory(IWsConnectionManager manager) : IContextFactory
 {
-    public IGlobalContext CreateGlobal(IWsConnection connection, HttpContext context, WebSocket socket) => 
+    public IGlobalContext Create(IWsConnection connection, HttpContext context, WebSocket socket) => 
         new GlobalContext(connection, manager, context, socket);
 
     public IEndpointContext Create(

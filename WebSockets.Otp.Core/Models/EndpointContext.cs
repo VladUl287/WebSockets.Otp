@@ -7,7 +7,7 @@ using WebSockets.Otp.Abstractions.Utils.Managers;
 namespace WebSockets.Otp.Core.Models;
 
 public sealed class EndpointContext(
-    IGlobalContext context, IServiceProvider services, WsEndpointInfo endpoint, 
+    IGlobalContext context, IServiceProvider services, WsEndpointInfo endpoint,
     MessageHeaders headers, CancellationToken token) : IEndpointContext
 {
     public IWsConnection Connection => context.Connection;
