@@ -6,7 +6,12 @@ namespace WebSockets.Otp.Abstractions.Endpoints;
 
 public interface IContextFactory
 {
-    IGlobalContext CreateGlobal(IWsConnection connection, HttpContext context, WebSocket socket);
+    IGlobalContext Create(IWsConnection connection, HttpContext context, WebSocket socket);
+
     IEndpointContext Create(
-        IGlobalContext global, IServiceProvider services, WsEndpointInfo endpoint, MessageHeaders headers, CancellationToken token);
+        IGlobalContext global,
+        IServiceProvider services,
+        WsEndpointInfo endpoint,
+        MessageHeaders headers,
+        CancellationToken token);
 }
