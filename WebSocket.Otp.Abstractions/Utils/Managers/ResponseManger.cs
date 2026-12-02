@@ -2,38 +2,40 @@
 
 namespace WebSockets.Otp.Abstractions.Utils.Managers;
 
-public record struct ResponseManger(
-    IWsConnection Caller, CorrelationId CorrelationId, IWsConnectionManager Manager)
+public sealed class ResponseManager(
+    IWsConnection caller, CorrelationId correlationId, IWsConnectionManager manager)
 {
-    public bool IsResponseSettled { get; private set; }
+    public bool IsCompleted { get; private set; }
+    public bool CanReply => !IsCompleted && !correlationId.IsEmpty;
 
-    public async ValueTask SendResponseAsync<TData>(TData value, CancellationToken ct = default)
-        where TData : notnull
+    public async ValueTask CompleteAsync<TResponse>(TResponse value, CancellationToken ct = default)
+        where TResponse : notnull
     {
-        if (IsResponseSettled)
-            throw new InvalidOperationException("Response already settled");
+        EnsureCanReply();
 
-        if (CorrelationId.IsEmpty)
-            throw new InvalidOperationException("Client not expecting response. CorrelationId not presented.");
-
-        var envelope = new ResponseMessage(CorrelationId, value);
-        await Manager.Send(WsTarget.ToConnection(Caller.Id), envelope, ct);
-        IsResponseSettled = true;
+        var envelope = new ResponseMessage(correlationId, value);
+        await manager.Send(WsTarget.ToConnection(caller.Id), envelope, ct);
+        IsCompleted = true;
     }
 
-    public ValueTask SendErrorAsync(string message, CancellationToken ct = default) =>
-        SendErrorAsync(message, WsErrorCode.Internal, ct);
+    public ValueTask FailAsync(string message, CancellationToken ct = default) =>
+        FailAsync(message, WsErrorCode.HandlerFailed, ct);
 
-    public async ValueTask SendErrorAsync(string message, WsErrorCode code, CancellationToken ct = default)
+    public async ValueTask FailAsync(string message, WsErrorCode code, CancellationToken ct = default)
     {
-        if (IsResponseSettled)
-            throw new InvalidOperationException("Response already settled");
+        EnsureCanReply();
 
-        if (CorrelationId.IsEmpty)
+        var envelope = new ErrorMessage(correlationId, code, message);
+        await manager.Send(WsTarget.ToConnection(caller.Id), envelope, ct);
+        IsCompleted = true;
+    }
+
+    private void EnsureCanReply()
+    {
+        if (IsCompleted)
+            throw new InvalidOperationException("Response already settled.");
+
+        if (correlationId.IsEmpty)
             throw new InvalidOperationException("Client not expecting response. CorrelationId not presented.");
-
-        var envelope = new ErrorMessage(CorrelationId, code, message);
-        await Manager.Send(WsTarget.ToConnection(Caller.Id), envelope, ct);
-        IsResponseSettled = true;
     }
 }
