@@ -3,5 +3,5 @@
 namespace WebSockets.Otp.Abstractions.Attributes;
 
 [AttributeUsage(AttributeTargets.Class, AllowMultiple = true)]
-public sealed class WsProcessorAttribute<TProcessor> : Attribute where TProcessor : IProcessor
+public sealed class WsProcessorAttribute<TProcessor> : Attribute where TProcessor : IWsProcessor
 { }

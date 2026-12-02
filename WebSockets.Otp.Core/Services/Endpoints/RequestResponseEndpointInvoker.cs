@@ -30,7 +30,7 @@ public sealed class RequestResponseEndpointInvoker<TWsEndpoint, TRequest, TRespo
         {
             var preProcessor = context.Services.GetRequiredService(preProcessorType);
 
-            if (preProcessor is not IPreProcessor<TRequest, TResponse> defT)
+            if (preProcessor is not IWsPreProcessor<TRequest> defT)
                 continue;
 
             await defT.PreProcessAsync(request, context);
@@ -44,7 +44,7 @@ public sealed class RequestResponseEndpointInvoker<TWsEndpoint, TRequest, TRespo
         {
             var postProcessor = context.Services.GetRequiredService(postProcessorType);
 
-            if (postProcessor is not IPostProcessor<TRequest, TResponse> defT)
+            if (postProcessor is not IWsPostProcessor<TRequest, TResponse> defT)
                 continue;
 
             await defT.PostProcessAsync(request, response, context);

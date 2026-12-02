@@ -2,37 +2,31 @@
 
 namespace WebSockets.Otp.Abstractions.Middleware;
 
-public interface IProcessor
+public interface IWsProcessor
 { }
 
-public interface IPreProcessor : IProcessor
+public interface IWsPreProcessor : IWsProcessor
 {
     Task PreProcessAsync(IEndpointContext context);
 }
 
-public interface IPreProcessor<in TRequest> : IProcessor
+public interface IWsPreProcessor<in TRequest> : IWsProcessor
     where TRequest : notnull
 {
     Task PreProcessAsync(TRequest request, IEndpointContext context);
 }
 
-public interface IPreProcessor<in TRequest, TResponse> : IProcessor
-    where TRequest : notnull
-{
-    Task PreProcessAsync(TRequest request, IEndpointContext context);
-}
-
-public interface IPostProcessor : IProcessor
+public interface IWsPostProcessor : IWsProcessor
 {
     Task PostProcessAsync(IEndpointContext context);
 }
 
-public interface IPostProcessor<TRequest> : IProcessor
+public interface IWsPostProcessor<TRequest> : IWsProcessor
 {
     Task PostProcessAsync(TRequest request, IEndpointContext context);
 }
 
-public interface IPostProcessor<TRequest, TResponse> : IProcessor
+public interface IWsPostProcessor<TRequest, TResponse> : IWsProcessor
     where TRequest : notnull
     where TResponse : notnull
 {
