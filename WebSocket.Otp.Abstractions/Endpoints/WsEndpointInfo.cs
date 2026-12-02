@@ -1,7 +1,6 @@
 ﻿using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
-using System.Diagnostics.CodeAnalysis;
 
 namespace WebSockets.Otp.Abstractions.Endpoints;
 
@@ -12,6 +11,8 @@ public sealed class WsEndpointInfo
     public required Type Type { get; init; }
     public required EndpointMetadataCollection Metadata { get; init; }
     public required IEndpointInvoker Invoker { get; init; }
+    public required IReadOnlyList<Type> PreProcessors { get; init; }
+    public required IReadOnlyList<Type> PostProcessors { get; init; }
 
 #if NET9_0_OR_GREATER
     private readonly Lock _gate = new();
