@@ -1,6 +1,7 @@
 ﻿using Microsoft.Extensions.DependencyInjection;
 using WebSockets.Otp.Abstractions.Connection;
 using WebSockets.Otp.Abstractions.Endpoints;
+using WebSockets.Otp.Abstractions.Middleware;
 using WebSockets.Otp.Core.Extensions;
 
 namespace WebSockets.Otp.Core.Services.Endpoints;
@@ -15,6 +16,7 @@ public sealed class RequestResponseEndpointInvoker<TWsEndpoint, TRequest, TRespo
         var connection = context.Connection;
         var token = context.Token;
         var correlationId = context.MessageHeaders.CorrelationId;
+        var endpointInfo = context.Endpoint;
 
         var request = connection.Serializer.Deserialize<TRequest>(context.Message);
         if (request is null)
@@ -24,11 +26,34 @@ public sealed class RequestResponseEndpointInvoker<TWsEndpoint, TRequest, TRespo
             return;
         }
 
+        foreach (var preProcessorType in endpointInfo.PreProcessors)
+        {
+            var preProcessor = context.Services.GetRequiredService(preProcessorType);
+
+            if (preProcessor is not IPreProcessor<TRequest, TResponse> defT)
+                continue;
+
+            await defT.PreProcessAsync(request, context);
+        }
+
         var response = await context.Services
             .GetRequiredService<TWsEndpoint>()
             .HandleAsync(request, context);
 
-        var envelope = new ResponseMessage(correlationId, response);
-        await context.Manager.Send(connection.Id, envelope, token);
+        foreach (var postProcessorType in endpointInfo.PostProcessors)
+        {
+            var postProcessor = context.Services.GetRequiredService(postProcessorType);
+
+            if (postProcessor is not IPostProcessor<TRequest, TResponse> defT)
+                continue;
+
+            await defT.PostProcessAsync(request, response, context);
+        }
+
+        if (!context.Response.IsCompleted)
+        {
+            var envelope = new ResponseMessage(correlationId, response);
+            await context.Manager.Send(connection.Id, envelope, token);
+        }
     }
 }
