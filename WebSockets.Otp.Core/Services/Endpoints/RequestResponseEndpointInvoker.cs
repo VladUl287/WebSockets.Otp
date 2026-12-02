@@ -34,6 +34,9 @@ public sealed class RequestResponseEndpointInvoker<TWsEndpoint, TRequest, TRespo
                 continue;
 
             await defT.PreProcessAsync(request, context);
+
+            if (context.Response.IsCompleted)
+                return;
         }
 
         var response = await context.Services
