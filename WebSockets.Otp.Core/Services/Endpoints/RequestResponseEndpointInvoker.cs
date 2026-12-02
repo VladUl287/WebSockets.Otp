@@ -50,7 +50,7 @@ public sealed class RequestResponseEndpointInvoker<TWsEndpoint, TRequest, TRespo
             await defT.PostProcessAsync(request, response, context);
         }
 
-        if (!context.Response.IsCompleted)
+        if (context.Response.CanReply)
         {
             var envelope = new ResponseMessage(correlationId, response);
             await context.Manager.Send(connection.Id, envelope, token);
