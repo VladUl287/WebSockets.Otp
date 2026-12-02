@@ -180,18 +180,8 @@ public static class ServiceCollectionExtensions
 
                     if (genericArgs.Length == 2)
                     {
-                        if (genericArgs[1].IsGenericType && genericArgs[1].GetGenericTypeDefinition() == typeof(Result<,>))
-                        {
-                            var resultArgs = genericArgs[1].GetGenericArguments();
-                            var invokerType = typeof(RequestTypedResponseEndpointInvoker<,,,>)
-                                .MakeGenericType(endpointType, genericArgs[0], resultArgs[0], resultArgs[1]);
-                            invoker = (IEndpointInvoker?)Activator.CreateInstance(invokerType);
-                        }
-                        else
-                        {
-                            var invokerType = typeof(RequestResponseEndpointInvoker<,,>).MakeGenericType(endpointType, genericArgs[0], genericArgs[1]);
-                            invoker = (IEndpointInvoker?)Activator.CreateInstance(invokerType);
-                        }
+                        var invokerType = typeof(RequestResponseEndpointInvoker<,,>).MakeGenericType(endpointType, genericArgs[0], genericArgs[1]);
+                        invoker = (IEndpointInvoker?)Activator.CreateInstance(invokerType);
                     }
                     else if (genericArgs.Length == 1)
                     {
@@ -214,7 +204,9 @@ public static class ServiceCollectionExtensions
                     Scope = endpointAttr.Scope,
                     Type = endpointType,
                     Metadata = authAttrs?.Count() is > 0 ? new EndpointMetadataCollection(authAttrs) : [],
-                    Invoker = invoker
+                    Invoker = invoker,
+                    PreProcessors = [],
+                    PostProcessors = []
                 };
             });
 
