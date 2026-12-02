@@ -14,4 +14,5 @@ public interface IEndpointContext : IGlobalContext
 
     SendManager Send { get; }
     GroupManager Group { get; }
+    ResponseManager Response { get; }
 }

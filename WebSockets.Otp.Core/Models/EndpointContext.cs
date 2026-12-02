@@ -25,4 +25,5 @@ public sealed class EndpointContext(
 
     public SendManager Send => new(Manager);
     public GroupManager Group => new(Manager);
+    public ResponseManager Response => new(Connection, MessageHeaders.CorrelationId, Manager);
 }
