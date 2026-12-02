@@ -21,7 +21,7 @@ public sealed class SendManager(IWsConnectionManager manager)
         return this;
     }
 
-    public SendManager Clients(params string[] connectionsIds)
+    public SendManager Client(params string[] connectionsIds)
     {
         if (_targetAll) return this;
         ConnectionsIds.AddRange(connectionsIds);
