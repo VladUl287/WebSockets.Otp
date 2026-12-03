@@ -11,7 +11,6 @@ public interface IWsPreProcessor : IWsProcessor
 }
 
 public interface IWsPreProcessor<in TRequest> : IWsProcessor
-    where TRequest : notnull
 {
     Task PreProcessAsync(TRequest request, IEndpointContext context);
 }
@@ -21,14 +20,12 @@ public interface IWsPostProcessor : IWsProcessor
     Task PostProcessAsync(IEndpointContext context);
 }
 
-public interface IWsPostProcessor<TRequest> : IWsProcessor
+public interface IWsPostProcessor<in TRequest> : IWsProcessor
 {
     Task PostProcessAsync(TRequest request, IEndpointContext context);
 }
 
-public interface IWsPostProcessor<TRequest, TResponse> : IWsProcessor
-    where TRequest : notnull
-    where TResponse : notnull
+public interface IWsPostProcessor<in TRequest, in TResponse> : IWsProcessor
 {
     Task PostProcessAsync(TRequest request, TResponse response, IEndpointContext context);
 }
