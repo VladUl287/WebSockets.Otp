@@ -29,7 +29,7 @@ public sealed class RequestTypedResponseEndpointInvoker<TWsEndpoint, TRequest, T
             .GetRequiredService<TWsEndpoint>()
             .HandleAsync(request, context);
 
-        if (response.IsSettled && context.Response.CanReply)
+        if (response.IsCompleted && context.Response.CanReply)
         {
             if (response.IsError)
             {
