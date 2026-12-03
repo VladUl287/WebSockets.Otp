@@ -14,8 +14,6 @@ public abstract class WsEndpoint<TRequest> : IWsEndpoint
 }
 
 public abstract class WsEndpoint<TRequest, TResponse> : IWsEndpoint
-    where TRequest : notnull
-    where TResponse : notnull
 {
     public abstract Task<TResponse> HandleAsync(TRequest request, IEndpointContext context);
 }
