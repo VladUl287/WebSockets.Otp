@@ -15,13 +15,13 @@ public static class WsResult
 public readonly record struct WsResult<TValue>
     where TValue : notnull
 {
-    private readonly bool _isSettled;
+    private readonly bool _isCompleted;
     private readonly bool _isFailed;
 
     private WsResult(TValue value)
     {
         Value = value;
-        _isSettled = true;
+        _isCompleted = true;
     }
 
     private WsResult(string message, WsErrorCode? code, Exception? innerException)
@@ -30,7 +30,7 @@ public readonly record struct WsResult<TValue>
         Code = code;
         InnerException = innerException;
         _isFailed = true;
-        _isSettled = true;
+        _isCompleted = true;
     }
 
     public TValue? Value { get; }
@@ -38,7 +38,7 @@ public readonly record struct WsResult<TValue>
     public WsErrorCode? Code { get; }
     public Exception? InnerException { get; }
 
-    public bool IsSettled => _isSettled;
+    public bool IsCompleted => _isCompleted;
 
     [MemberNotNullWhen(true, nameof(Value))]
     [MemberNotNullWhen(false, nameof(Error))]
@@ -48,7 +48,7 @@ public readonly record struct WsResult<TValue>
     [MemberNotNullWhen(true, nameof(Error))]
     public bool IsError => _isFailed && Error is not null;
 
-    public static WsResult<TValue> Success(TValue value) => new(value);
+    public static WsResult<TValue> Complete(TValue value) => new(value);
     public static WsResult<TValue> Fail(string message) => new(message, null, null);
     public static WsResult<TValue> Fail(string message, Exception innerException) => new(message, null, innerException);
     public static WsResult<TValue> Fail(string message, WsErrorCode code) => new(message, code, null);
