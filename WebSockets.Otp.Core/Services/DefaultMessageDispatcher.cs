@@ -24,31 +24,35 @@ public class DefaultMessageDispatcher(
         var corrId = headers.CorrelationId;
         try
         {
-            if (headers.Key.IsEmpty || !endpointResolver.TryResolve(headers.Key, out var endpointInfo))
+            var hKey = headers.Key;
+
+            if (hKey.IsEmpty || !endpointResolver.TryResolve(hKey, out var endpointInfo))
             {
-                var key = serializer.Deserialize<string>(headers.Key);
+                var key = serializer.Deserialize<string>(hKey);
                 logger.EndpointNotFound(key);
                 await manager.TryFailAsync(connId, corrId, WsErrorCode.UnknownRoute, $"Endpoint not found by key: {key}", ct);
                 return;
             }
 
-            await using var scope = scopeFactory.CreateAsyncScope();
-            var services = scope.ServiceProvider;
-
             if (endpointInfo is { Metadata.Count: > 0 })
             {
-                var result = await services
+                var hContext = context.Context;
+                var cServices = hContext.RequestServices;
+                var authResult = await cServices
                     .GetRequiredService<IEndpointAuthorizer>()
-                    .AuthorizeAsync(services, context.Context, endpointInfo);
+                    .AuthorizeAsync(cServices, hContext, endpointInfo);
 
-                if (result.IsError)
+                if (authResult.IsError)
                 {
-                    var msg = result.Error.Value;
-                    logger.AuthorizationFailed(msg);
-                    await manager.TryFailAsync(connId, corrId, WsErrorCode.Unauthorized, msg, ct);
+                    var error = authResult.Error;
+                    logger.AuthorizationFailed(error);
+                    await manager.TryFailAsync(connId, corrId, WsErrorCode.Unauthorized, error, ct);
                     return;
                 }
             }
+
+            await using var scope = scopeFactory.CreateAsyncScope();
+            var services = scope.ServiceProvider;
 
             var endpointContext = contextFactory.Create(context, services, endpointInfo, headers, ct);
             await endpointInfo.Invoker.Invoke(endpointContext);
@@ -61,8 +65,7 @@ public class DefaultMessageDispatcher(
         {
             logger.InternalError(ex);
 
-            await manager.TryFailAsync(
-                context.Connection.Id, headers.CorrelationId, WsErrorCode.Internal, "An error occurred while processing the message.", ct);
+            await manager.TryFailAsync(connId, corrId, WsErrorCode.Internal, "An error occurred while processing the message.", ct);
         }
     }
 }

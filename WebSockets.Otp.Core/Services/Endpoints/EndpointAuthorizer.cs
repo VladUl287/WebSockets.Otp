@@ -8,12 +8,12 @@ namespace WebSockets.Otp.Core.Services.Endpoints;
 
 public sealed class EndpointAuthorizer : IEndpointAuthorizer
 {
-    public async Task<Result<Success, Error<string>>> AuthorizeAsync(
+    public async Task<Result<Success, string>> AuthorizeAsync(
         IServiceProvider services, HttpContext context, WsEndpointInfo info)
     {
         var principal = context.User;
         if (principal is null)
-            return new Error<string>("User not authenticated");
+            return "User not authenticated";
 
         var policy = await info.GetOrComputePolicy(BuildPolicy, services);
         if (policy is null)
@@ -29,7 +29,7 @@ public sealed class EndpointAuthorizer : IEndpointAuthorizer
             .Select(r => r.ToString() ?? r.GetType().Name)
             .ToArray() ?? [];
 
-        return new Error<string>(string.Join(", ", failed));
+        return string.Join(", ", failed);
     }
 
     private static Task<AuthorizationPolicy?> BuildPolicy(WsEndpointInfo endpointInfo, IServiceProvider sp)
