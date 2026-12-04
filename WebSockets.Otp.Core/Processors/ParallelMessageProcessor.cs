@@ -1,5 +1,5 @@
-﻿using WebSockets.Otp.Abstractions.Contracts;
-using WebSockets.Otp.Abstractions.Endpoints;
+﻿using WebSockets.Otp.Abstractions.Endpoints;
+using WebSockets.Otp.Abstractions.Middleware;
 using WebSockets.Otp.Abstractions.Options;
 using WebSockets.Otp.Abstractions.Serializers;
 using WebSockets.Otp.Abstractions.Transport;

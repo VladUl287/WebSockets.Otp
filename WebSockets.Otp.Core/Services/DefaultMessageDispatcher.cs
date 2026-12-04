@@ -1,8 +1,9 @@
 ﻿using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using WebSockets.Otp.Abstractions.Connection;
-using WebSockets.Otp.Abstractions.Contracts;
 using WebSockets.Otp.Abstractions.Endpoints;
+using WebSockets.Otp.Abstractions.Exceptions;
+using WebSockets.Otp.Abstractions.Middleware;
 using WebSockets.Otp.Abstractions.Serializers;
 using WebSockets.Otp.Abstractions.Transport;
 using WebSockets.Otp.Abstractions.Utils;
@@ -34,13 +35,14 @@ public class DefaultMessageDispatcher(
                 return;
             }
 
+            await using var scope = scopeFactory.CreateAsyncScope();
+            var services = scope.ServiceProvider;
+
             if (endpointInfo is { Metadata.Count: > 0 })
             {
-                var hContext = context.Context;
-                var cServices = hContext.RequestServices;
-                var authResult = await cServices
+                var authResult = await services
                     .GetRequiredService<IEndpointAuthorizer>()
-                    .AuthorizeAsync(cServices, hContext, endpointInfo);
+                    .AuthorizeAsync(services, context.Context, endpointInfo);
 
                 if (authResult.IsError)
                 {
@@ -51,15 +53,19 @@ public class DefaultMessageDispatcher(
                 }
             }
 
-            await using var scope = scopeFactory.CreateAsyncScope();
-            var services = scope.ServiceProvider;
-
             var endpointContext = contextFactory.Create(context, services, endpointInfo, headers, ct);
             await endpointInfo.Invoker.Invoke(endpointContext);
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
             return;
+        }
+        catch (WsException ex)
+        {
+            if (ex.InnerException is not null)
+                logger.InternalError(ex.InnerException);
+
+            await manager.TryFailAsync(connId, corrId, ex.Code ?? WsErrorCode.Internal, ex.Message, ct);
         }
         catch (Exception ex)
         {
