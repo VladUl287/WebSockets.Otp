@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Connections;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
 using WebSockets.Otp.Abstractions.Contracts;
+using WebSockets.Otp.Abstractions.Endpoints;
 using WebSockets.Otp.Abstractions.Options;
 using WebSockets.Otp.Core.Models;
 
@@ -16,7 +17,15 @@ public static class EndpointRouteBuilderExtensions
         ArgumentNullException.ThrowIfNull(builder, nameof(builder));
         ArgumentNullException.ThrowIfNull(pattern, nameof(pattern));
 
-        var diOptions = builder.ServiceProvider.GetRequiredService<WsConfig>();
+        var rootServices = builder.ServiceProvider;
+
+        var endpointInfos = rootServices.GetServices<WsEndpointInfo>();
+        foreach (var endpointInfo in endpointInfos)
+        {
+            endpointInfo.BuildAndSetInvoker(rootServices);
+        }
+
+        var diOptions = rootServices.GetRequiredService<WsConfig>();
         configure?.Invoke(diOptions);
         var options = new WsOptions(diOptions);
 

@@ -173,6 +173,7 @@ public static class ServiceCollectionExtensions
                 var endpointBaseType = endpointType.GetBaseEndpointType();
 
                 IEndpointInvoker? invoker = null;
+                Func<IServiceProvider, IEndpointInvoker>? invokerFactory = null;
 
                 if (endpointBaseType.IsGenericType)
                 {
@@ -182,18 +183,47 @@ public static class ServiceCollectionExtensions
                     {
                         var invokerType = typeof(RequestResponseEndpointInvoker<,,>).MakeGenericType(endpointType, genericArgs[0], genericArgs[1]);
                         invoker = (IEndpointInvoker?)Activator.CreateInstance(invokerType);
+
+                        var compileType = typeof(PreProcessorCompiler)
+                            .GetMethod(nameof(PreProcessorCompiler.CompileTyped))!
+                            .MakeGenericMethod(genericArgs[0]);
+
+                        invokerFactory = (services) =>
+                        {
+                            var preProcessors = compileType.Invoke(null, [services, null]);
+                            return (IEndpointInvoker)Activator.CreateInstance(invokerType, preProcessors)!;
+                        };
                     }
                     else if (genericArgs.Length == 1)
                     {
                         var invokerType = typeof(RequestEndpointInvoker<,>).MakeGenericType(endpointType, genericArgs[0]);
                         invoker = (IEndpointInvoker?)Activator.CreateInstance(invokerType);
+
+                        var compileType = typeof(PreProcessorCompiler)
+                            .GetMethod(nameof(PreProcessorCompiler.CompileTyped))!
+                            .MakeGenericMethod(genericArgs[0]);
+
+                        invokerFactory = (services) =>
+                        {
+                            var preProcessors = compileType.Invoke(null, [services, null]);
+                            return (IEndpointInvoker)Activator.CreateInstance(invokerType, preProcessors)!;
+                        };
                     }
                 }
                 else
                 {
                     var invokerType = typeof(EmptyEndpointInvoker<>).MakeGenericType(endpointType);
                     invoker = (IEndpointInvoker?)Activator.CreateInstance(invokerType);
+
+                    invokerFactory = (services) =>
+                    {
+                        var preProcessors = PreProcessorCompiler.CompileUntyped(services, []);
+                        return (IEndpointInvoker)Activator.CreateInstance(invokerType, preProcessors)!;
+                    };
                 }
+
+                if (invokerFactory is null)
+                    throw new NullReferenceException($"Could not resolve Endpoint invoker based on type ${endpointType.Name}");
 
                 if (invoker is null)
                     throw new NullReferenceException($"Could not resolve Endpoint invoker based on type ${endpointType.Name}");
@@ -204,12 +234,11 @@ public static class ServiceCollectionExtensions
                     Scope = endpointAttr.Scope,
                     Type = endpointType,
                     Metadata = authAttrs?.Count() is > 0 ? new EndpointMetadataCollection(authAttrs) : [],
-                    Invoker = invoker,
-                    PreProcessors = [],
-                    PostProcessors = []
+                    InvokerFactory = invokerFactory
                 };
             });
 
+        services.AddSingleton(endpoints);
         services.AddSingleton<ITrieResolver<WsEndpointInfo>>(new EndpointResolver([.. endpointsKeysBytes], [.. endpoints]));
         return services;
     }

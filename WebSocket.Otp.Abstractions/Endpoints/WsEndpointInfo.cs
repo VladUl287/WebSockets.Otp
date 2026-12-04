@@ -10,9 +10,22 @@ public sealed class WsEndpointInfo
     public required ServiceLifetime Scope { get; init; }
     public required Type Type { get; init; }
     public required EndpointMetadataCollection Metadata { get; init; }
-    public required IEndpointInvoker Invoker { get; init; }
-    public required IReadOnlyList<Type> PreProcessors { get; init; }
-    public required IReadOnlyList<Type> PostProcessors { get; init; }
+
+    private Func<IServiceProvider, IEndpointInvoker>? _invokerFactory;
+    public required Func<IServiceProvider, IEndpointInvoker> InvokerFactory
+    {
+        init => _invokerFactory = value;
+    }
+
+    public IEndpointInvoker Invoker { get; private set; } = default!;
+    public void BuildAndSetInvoker(IServiceProvider rootServices)
+    {
+        if (_invokerFactory is not null)
+        {
+            Invoker ??= _invokerFactory(rootServices);
+            _invokerFactory = null;
+        }
+    }
 
 #if NET9_0_OR_GREATER
     private readonly Lock _gate = new();
