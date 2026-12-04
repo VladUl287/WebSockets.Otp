@@ -9,16 +9,30 @@ public static class ConnectionManagerExtensions
         this IWsConnectionManager manager, string connectionId, WsMessage message, CancellationToken ct = default) =>
         manager.Send(WsTarget.ToConnection(connectionId), message, ct);
 
-    public static ValueTask TrySendErrorAsync(
-       this IWsConnectionManager manager, string connectionId, CorrelationId correlationId,
-       WsErrorCode code, string message, CancellationToken ct = default)
+    public static async ValueTask<bool> TryResponseAsync<TValue>(
+        this IWsConnectionManager manager, string connectionId, CorrelationId correlationId, TValue value, CancellationToken ct = default)
     {
         if (correlationId.IsEmpty)
-            return ValueTask.CompletedTask;
+            return false;
 
-        return manager.Send(
-            WsTarget.ToConnection(connectionId),
-            new ErrorMessage(correlationId, code, message),
-            ct);
+        var envelope = new ResponseMessage(correlationId, value);
+        await manager.Send(WsTarget.ToConnection(connectionId), envelope, ct);
+        return true;
+    }
+
+    public static async ValueTask<bool> TryFailAsync(
+       this IWsConnectionManager manager,
+       string connectionId,
+       CorrelationId correlationId,
+       WsErrorCode code,
+       string message,
+       CancellationToken ct = default)
+    {
+        if (correlationId.IsEmpty)
+            return false;
+
+        var envelope = new ErrorMessage(correlationId, code, message);
+        await manager.Send(WsTarget.ToConnection(connectionId), envelope, ct);
+        return true;
     }
 }

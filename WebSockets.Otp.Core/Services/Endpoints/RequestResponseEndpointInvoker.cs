@@ -12,15 +12,16 @@ public sealed class RequestResponseEndpointInvoker<TWsEndpoint, TRequest, TRespo
 {
     public async Task Invoke(IEndpointContext context)
     {
-        var connection = context.Connection;
-        var token = context.Token;
         var correlationId = context.MessageHeaders.CorrelationId;
+        var connection = context.Connection;
+        var ct = context.Token;
 
         var request = connection.Serializer.Deserialize<TRequest>(context.Message);
         if (request is null)
         {
-            await context.Manager.TrySendErrorAsync(
-                connection.Id, correlationId, WsErrorCode.InvalidPayload, $"Deserialization returned null for {typeof(TRequest).Name} at endpoint {typeof(TWsEndpoint).Name}.", token);
+            await context.Manager.TryFailAsync(
+                connection.Id, correlationId, WsErrorCode.InvalidPayload, 
+                $"Deserialization returned null for {typeof(TRequest).Name} at endpoint {typeof(TWsEndpoint).Name}.", ct);
             return;
         }
 
@@ -30,8 +31,7 @@ public sealed class RequestResponseEndpointInvoker<TWsEndpoint, TRequest, TRespo
 
         if (context.Response.CanReply)
         {
-            var envelope = new ResponseMessage(correlationId, response);
-            await context.Manager.Send(connection.Id, envelope, token);
+            await context.Manager.TryResponseAsync(connection.Id, correlationId, response, ct);
         }
     }
 }

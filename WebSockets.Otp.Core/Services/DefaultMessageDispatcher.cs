@@ -26,7 +26,7 @@ public class DefaultMessageDispatcher(
             {
                 logger.KeyFieldMissing();
 
-                await manager.TrySendErrorAsync(
+                await manager.TryFailAsync(
                     context.Connection.Id, headers.CorrelationId, WsErrorCode.UnknownRoute, "Endpoint not found", token);
                 return;
             }
@@ -44,7 +44,7 @@ public class DefaultMessageDispatcher(
                 {
                     var error = result.Error.Value;
                     logger.AuthorizationFailed(error);
-                    await manager.TrySendErrorAsync(
+                    await manager.TryFailAsync(
                         context.Connection.Id, headers.CorrelationId, WsErrorCode.Unauthorized, error, token);
                     return;
                 }
@@ -61,7 +61,7 @@ public class DefaultMessageDispatcher(
         {
             logger.InternalError(context.Context, ex);
 
-            await manager.TrySendErrorAsync(
+            await manager.TryFailAsync(
                 context.Connection.Id, headers.CorrelationId, WsErrorCode.Internal, "An error occurred while processing the message.", token);
         }
     }

@@ -20,7 +20,7 @@ public sealed class RequestTypedResponseEndpointInvoker<TWsEndpoint, TRequest, T
         var request = connection.Serializer.Deserialize<TRequest>(context.Message);
         if (request is null)
         {
-            await context.Manager.TrySendErrorAsync(
+            await context.Manager.TryFailAsync(
                 connection.Id, correlationId, WsErrorCode.InvalidPayload, $"Deserialization returned null for {typeof(TRequest).Name} at endpoint {typeof(TWsEndpoint).Name}.", token);
             return;
         }
