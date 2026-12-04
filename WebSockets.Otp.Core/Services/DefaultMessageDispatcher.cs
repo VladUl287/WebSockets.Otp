@@ -16,18 +16,19 @@ public class DefaultMessageDispatcher(
     IWsConnectionManager manager, ILogger<DefaultMessageDispatcher> logger) : IMessageDispatcher
 {
     public async Task DispatchMessage(
-        IGlobalContext context, IMessageSerializer serializer, IMessageBuffer payload, CancellationToken token)
+        IGlobalContext context, IMessageSerializer serializer, IMessageBuffer payload, CancellationToken ct)
     {
         var headers = serializer.ReadHeaders(payload.Memory);
 
+        var connId = context.Connection.Id;
+        var corrId = headers.CorrelationId;
         try
         {
             if (headers.Key.IsEmpty || !endpointResolver.TryResolve(headers.Key, out var endpointInfo))
             {
-                logger.KeyFieldMissing();
-
-                await manager.TryFailAsync(
-                    context.Connection.Id, headers.CorrelationId, WsErrorCode.UnknownRoute, "Endpoint not found", token);
+                var key = serializer.Deserialize<string>(headers.Key);
+                logger.EndpointNotFound(key);
+                await manager.TryFailAsync(connId, corrId, WsErrorCode.UnknownRoute, $"Endpoint not found by key: {key}", ct);
                 return;
             }
 
@@ -42,27 +43,26 @@ public class DefaultMessageDispatcher(
 
                 if (result.IsError)
                 {
-                    var error = result.Error.Value;
-                    logger.AuthorizationFailed(error);
-                    await manager.TryFailAsync(
-                        context.Connection.Id, headers.CorrelationId, WsErrorCode.Unauthorized, error, token);
+                    var msg = result.Error.Value;
+                    logger.AuthorizationFailed(msg);
+                    await manager.TryFailAsync(connId, corrId, WsErrorCode.Unauthorized, msg, ct);
                     return;
                 }
             }
 
-            var endpointContext = contextFactory.Create(context, services, endpointInfo, headers, token);
+            var endpointContext = contextFactory.Create(context, services, endpointInfo, headers, ct);
             await endpointInfo.Invoker.Invoke(endpointContext);
         }
-        catch (OperationCanceledException) when (token.IsCancellationRequested)
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
             return;
         }
         catch (Exception ex)
         {
-            logger.InternalError(context.Context, ex);
+            logger.InternalError(ex);
 
             await manager.TryFailAsync(
-                context.Connection.Id, headers.CorrelationId, WsErrorCode.Internal, "An error occurred while processing the message.", token);
+                context.Connection.Id, headers.CorrelationId, WsErrorCode.Internal, "An error occurred while processing the message.", ct);
         }
     }
 }
