@@ -1,12 +1,14 @@
 ﻿using Microsoft.Extensions.DependencyInjection;
 using WebSockets.Otp.Abstractions.Connection;
 using WebSockets.Otp.Abstractions.Endpoints;
+using WebSockets.Otp.Abstractions.Middleware;
 using WebSockets.Otp.Abstractions.Utils;
 using WebSockets.Otp.Core.Extensions;
 
 namespace WebSockets.Otp.Core.Services.Endpoints;
 
-public sealed class RequestTypedResponseEndpointInvoker<TWsEndpoint, TRequest, TResponse> : IEndpointInvoker
+public sealed class RequestTypedResponseEndpointInvoker<TWsEndpoint, TRequest, TResponse>(
+    IWsPreProcessor<TRequest>[] preProcessors, IWsPostProcessor<TRequest, TResponse>[] postProcessors) : IEndpointInvoker
     where TWsEndpoint : WsEndpoint<TRequest, WsResult<TResponse>>
     where TRequest : notnull
     where TResponse : notnull
@@ -25,9 +27,20 @@ public sealed class RequestTypedResponseEndpointInvoker<TWsEndpoint, TRequest, T
             return;
         }
 
+        foreach (var preProcessor in preProcessors)
+        {
+            await preProcessor.PreProcessAsync(request, context);
+
+            if (context.Response.IsCompleted)
+                return;
+        }
+
         var response = await context.Services
             .GetRequiredService<TWsEndpoint>()
             .HandleAsync(request, context);
+
+        foreach (var postProcessor in postProcessors)
+            await postProcessor.PostProcessAsync(request, response.Value, context);
 
         if (response.IsCompleted && context.Response.CanReply)
         {
