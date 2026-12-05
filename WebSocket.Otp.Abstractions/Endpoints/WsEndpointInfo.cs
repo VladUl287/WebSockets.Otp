@@ -1,5 +1,6 @@
-﻿using Microsoft.AspNetCore.Authorization;
-using Microsoft.AspNetCore.Http;
+﻿using Microsoft.AspNetCore.Http;
+using System.Runtime.CompilerServices;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace WebSockets.Otp.Abstractions.Endpoints;
@@ -17,24 +18,25 @@ public sealed class WsEndpointInfo
         init => _invokerFactory = value;
     }
 
-    private IEndpointInvoker _invoker = default!;
-    private bool _invokerSet = false;
-    public IEndpointInvoker GetOrBuildInvoker(IServiceProvider rootServices)
-    {
-        if (_invokerSet)
-            return _invoker;
+    private IEndpointInvoker? _invoker;
 
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public IEndpointInvoker GetOrCreateInvoker(IServiceProvider rootServices)
+       => _invoker ?? CreateInvokerSlow(rootServices);
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private IEndpointInvoker CreateInvokerSlow(IServiceProvider rootServices)
+    {
         lock (_gate)
         {
-            if (_invokerSet)
+            if (_invoker is not null)
                 return _invoker;
 
-            if (_invokerFactory is null)
-                return _invoker;
+            var factory = _invokerFactory
+                ?? throw new InvalidOperationException("InvokerFactory must be provided.");
 
-            _invoker ??= _invokerFactory(rootServices);
+            _invoker = factory(rootServices);
             _invokerFactory = null;
-            _invokerSet = true;
             return _invoker;
         }
     }
