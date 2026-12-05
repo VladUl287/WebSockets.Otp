@@ -7,15 +7,15 @@ A minimal WebSocket library for ASP.NET Core inspired by REPR principles. Provid
 
 ## Full Documentation: [docs](https://vladul287.github.io/)
 
-### Quick Start
+## Quick Start
 
-## Install Package
+### Install Package
 
 ```sh
 dotnet add package WebSockets.Otp.Core
 ```
 
-## Configure Services
+### Configure Services
 
 ```cs
 var builder = WebApplication.CreateBuilder(args);
@@ -37,7 +37,7 @@ app.MapEndpoints(
     });
 ```
 
-## Add Request DTO
+### Add Request DTO
 
 ```cs
 public class ChatMessage
@@ -47,7 +47,7 @@ public class ChatMessage
 }
 ```
 
-## Add Response DTO
+### Add Response DTO
 
 ```cs
 public class ChatMessageSent
@@ -57,7 +57,7 @@ public class ChatMessageSent
 }
 ```
 
-## Define your endpoint
+### Define your endpoint
 
 ```cs
 [WsEndpoint("chat/message/send")]
@@ -80,13 +80,13 @@ public class SendChatMessageEndpoint : WsEndpoint<ChatMessage, ChatMessageSent>
 }
 ```
 
-## Install Client
+### Install Client
 
 ```sh
 npm i websockets.otp.js
 ```
 
-## Configure Client
+### Configure Client
 
 ```js
 const client = useWsClient({
