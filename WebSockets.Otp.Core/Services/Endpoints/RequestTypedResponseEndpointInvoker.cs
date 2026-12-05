@@ -46,10 +46,8 @@ public sealed class RequestTypedResponseEndpointInvoker<TWsEndpoint, TRequest, T
         {
             if (response.IsError)
             {
-                var errorResponse = new ErrorMessage(
-                    correlationId,
-                    response.Code ?? WsErrorCode.HandlerFailed,
-                    response.Error);
+                var errorCode = response.Code ?? WsErrorCode.HandlerFailed;
+                var errorResponse = new ErrorMessage(correlationId, errorCode, response.Error);
                 await context.Manager.Send(connection.Id, errorResponse, token);
                 return;
             }
