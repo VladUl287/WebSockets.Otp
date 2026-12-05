@@ -229,6 +229,7 @@ public static class ServiceCollectionExtensions
                 };
             });
 
+        services.AddSingleton(endpoints);
         services.AddSingleton<ITrieResolver<WsEndpointInfo>>(new EndpointResolver([.. endpointsKeysBytes], [.. endpoints]));
         return services;
     }
