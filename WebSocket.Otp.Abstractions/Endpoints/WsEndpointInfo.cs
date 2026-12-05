@@ -17,13 +17,25 @@ public sealed class WsEndpointInfo
         init => _invokerFactory = value;
     }
 
-    public IEndpointInvoker Invoker { get; private set; } = default!;
-    public void BuildAndSetInvoker(IServiceProvider rootServices)
+    private IEndpointInvoker _invoker = default!;
+    private bool _invokerSet = false;
+    public IEndpointInvoker GetOrBuildInvoker(IServiceProvider rootServices)
     {
-        if (_invokerFactory is not null)
+        if (_invokerSet)
+            return _invoker;
+
+        lock (_gate)
         {
-            Invoker ??= _invokerFactory(rootServices);
+            if (_invokerSet)
+                return _invoker;
+
+            if (_invokerFactory is null)
+                return _invoker;
+
+            _invoker ??= _invokerFactory(rootServices);
             _invokerFactory = null;
+            _invokerSet = true;
+            return _invoker;
         }
     }
 

@@ -19,12 +19,6 @@ public static class EndpointRouteBuilderExtensions
 
         var rootServices = builder.ServiceProvider;
 
-        var endpointInfos = rootServices.GetServices<WsEndpointInfo>();
-        foreach (var endpointInfo in endpointInfos)
-        {
-            endpointInfo.BuildAndSetInvoker(rootServices);
-        }
-
         var diOptions = rootServices.GetRequiredService<WsConfig>();
         configure?.Invoke(diOptions);
         var options = new WsOptions(diOptions);

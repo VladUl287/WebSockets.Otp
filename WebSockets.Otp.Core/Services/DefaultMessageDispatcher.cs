@@ -54,7 +54,9 @@ public class DefaultMessageDispatcher(
             }
 
             var endpointContext = contextFactory.Create(context, services, endpointInfo, headers, ct);
-            await endpointInfo.Invoker.Invoke(endpointContext);
+            await endpointInfo
+                .GetOrBuildInvoker(services)
+                .Invoke(endpointContext);
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
