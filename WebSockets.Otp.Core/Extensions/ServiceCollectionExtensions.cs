@@ -172,7 +172,6 @@ public static class ServiceCollectionExtensions
                     ?? throw new NullReferenceException();
                 var endpointBaseType = endpointType.GetBaseEndpointType();
 
-                IEndpointInvoker? invoker = null;
                 Func<IServiceProvider, IEndpointInvoker>? invokerFactory = null;
 
                 if (endpointBaseType.IsGenericType)
@@ -182,50 +181,42 @@ public static class ServiceCollectionExtensions
                     if (genericArgs.Length == 2)
                     {
                         var invokerType = typeof(RequestResponseEndpointInvoker<,,>).MakeGenericType(endpointType, genericArgs[0], genericArgs[1]);
-                        invoker = (IEndpointInvoker?)Activator.CreateInstance(invokerType);
-
-                        var compileType = typeof(PreProcessorCompiler)
-                            .GetMethod(nameof(PreProcessorCompiler.CompileTyped))!
-                            .MakeGenericMethod(genericArgs[0]);
 
                         invokerFactory = (services) =>
                         {
+                            var compileType = typeof(PreProcessorCompiler)
+                                .GetMethod(nameof(PreProcessorCompiler.CompileTyped))!
+                                .MakeGenericMethod(genericArgs[0]);
+
                             var preProcessors = compileType.Invoke(null, [services, null]);
-                            return (IEndpointInvoker)Activator.CreateInstance(invokerType, preProcessors)!;
+                            return (IEndpointInvoker)Activator.CreateInstance(invokerType, preProcessors, new object[0])!;
                         };
                     }
                     else if (genericArgs.Length == 1)
                     {
                         var invokerType = typeof(RequestEndpointInvoker<,>).MakeGenericType(endpointType, genericArgs[0]);
-                        invoker = (IEndpointInvoker?)Activator.CreateInstance(invokerType);
-
-                        var compileType = typeof(PreProcessorCompiler)
-                            .GetMethod(nameof(PreProcessorCompiler.CompileTyped))!
-                            .MakeGenericMethod(genericArgs[0]);
-
                         invokerFactory = (services) =>
                         {
+                            var compileType = typeof(PreProcessorCompiler)
+                                .GetMethod(nameof(PreProcessorCompiler.CompileTyped))!
+                                .MakeGenericMethod(genericArgs[0]);
+
                             var preProcessors = compileType.Invoke(null, [services, null]);
-                            return (IEndpointInvoker)Activator.CreateInstance(invokerType, preProcessors)!;
+                            return (IEndpointInvoker)Activator.CreateInstance(invokerType, preProcessors, new object[0])!;
                         };
                     }
                 }
                 else
                 {
                     var invokerType = typeof(EmptyEndpointInvoker<>).MakeGenericType(endpointType);
-                    invoker = (IEndpointInvoker?)Activator.CreateInstance(invokerType);
-
                     invokerFactory = (services) =>
                     {
                         var preProcessors = PreProcessorCompiler.CompileUntyped(services, []);
-                        return (IEndpointInvoker)Activator.CreateInstance(invokerType, preProcessors)!;
+                        return (IEndpointInvoker)Activator.CreateInstance(invokerType, preProcessors, new object[0])!;
                     };
                 }
 
                 if (invokerFactory is null)
-                    throw new NullReferenceException($"Could not resolve Endpoint invoker based on type ${endpointType.Name}");
-
-                if (invoker is null)
                     throw new NullReferenceException($"Could not resolve Endpoint invoker based on type ${endpointType.Name}");
 
                 return new WsEndpointInfo
@@ -238,7 +229,6 @@ public static class ServiceCollectionExtensions
                 };
             });
 
-        services.AddSingleton(endpoints);
         services.AddSingleton<ITrieResolver<WsEndpointInfo>>(new EndpointResolver([.. endpointsKeysBytes], [.. endpoints]));
         return services;
     }
