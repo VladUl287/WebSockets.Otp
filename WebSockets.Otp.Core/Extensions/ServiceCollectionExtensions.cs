@@ -167,13 +167,41 @@ public static class ServiceCollectionExtensions
         var endpoints = endpointsTypes
             .Select((endpointType) =>
             {
+                var endpointAttr = endpointType.GetCustomAttribute<WsEndpointAttribute>();
                 var authAttrs = endpointType.GetCustomAttributes<AuthorizeAttribute>();
-                var endpointAttr = endpointType.GetCustomAttribute<WsEndpointAttribute>()
-                    ?? throw new NullReferenceException();
-                var endpointBaseType = endpointType.GetBaseEndpointType();
+
+                var processorsAttrs = endpointType
+                    .GetCustomAttributes(inherit: true)
+                    .Where(c => c.GetType().IsGenericType &&
+                                c.GetType().GetGenericTypeDefinition() == typeof(WsProcessorAttribute<>));
+
+                var preProcessorsTypes = processorsAttrs
+                    .Where(c =>
+                    {
+                        var arg = c.GetType().GetGenericArguments()[0];
+
+                        return typeof(IWsPreProcessor).IsAssignableFrom(arg) ||
+                            arg.GetInterfaces().Any(c =>
+                                c.IsGenericType && c.GetGenericTypeDefinition() == typeof(IWsPreProcessor<>));
+                    })
+                    .Select(c => c.GetType().GetGenericArguments()[0])
+                    .ToArray();
+
+                var postProcessorsTypes = processorsAttrs
+                    .Where(c =>
+                    {
+                        var arg = c.GetType().GetGenericArguments()[0];
+
+                        return typeof(IWsPostProcessor).IsAssignableFrom(arg) ||
+                            arg.GetInterfaces().Any(c =>
+                                c.IsGenericType && (c.GetGenericTypeDefinition() == typeof(IWsPostProcessor<>) || c.GetGenericTypeDefinition() == typeof(IWsPostProcessor<,>)));
+                    })
+                    .Select(c => c.GetType().GetGenericArguments()[0])
+                    .ToArray();
 
                 Func<IServiceProvider, IEndpointInvoker>? invokerFactory = null;
 
+                var endpointBaseType = endpointType.GetBaseEndpointType();
                 if (endpointBaseType.IsGenericType)
                 {
                     var genericArgs = endpointBaseType.GetGenericArguments();
@@ -188,7 +216,7 @@ public static class ServiceCollectionExtensions
                                 .GetMethod(nameof(PreProcessorCompiler.CompileTyped))!
                                 .MakeGenericMethod(genericArgs[0]);
 
-                            var preProcessors = compileType.Invoke(null, [services, null]);
+                            var preProcessors = compileType.Invoke(null, [services, preProcessorsTypes]);
                             return (IEndpointInvoker)Activator.CreateInstance(invokerType, preProcessors, new object[0])!;
                         };
                     }
@@ -201,7 +229,7 @@ public static class ServiceCollectionExtensions
                                 .GetMethod(nameof(PreProcessorCompiler.CompileTyped))!
                                 .MakeGenericMethod(genericArgs[0]);
 
-                            var preProcessors = compileType.Invoke(null, [services, null]);
+                            var preProcessors = compileType.Invoke(null, [services, preProcessorsTypes]);
                             return (IEndpointInvoker)Activator.CreateInstance(invokerType, preProcessors, new object[0])!;
                         };
                     }
@@ -211,7 +239,7 @@ public static class ServiceCollectionExtensions
                     var invokerType = typeof(EmptyEndpointInvoker<>).MakeGenericType(endpointType);
                     invokerFactory = (services) =>
                     {
-                        var preProcessors = PreProcessorCompiler.CompileUntyped(services, []);
+                        var preProcessors = PreProcessorCompiler.CompileUntyped(services, preProcessorsTypes);
                         return (IEndpointInvoker)Activator.CreateInstance(invokerType, preProcessors, new object[0])!;
                     };
                 }
