@@ -1,5 +1,4 @@
-﻿using System.Net.WebSockets;
-using Microsoft.AspNetCore.Http;
+﻿using Microsoft.AspNetCore.Http;
 using WebSockets.Otp.Abstractions.Connection;
 using WebSockets.Otp.Abstractions.Endpoints;
 using WebSockets.Otp.Abstractions.Utils.Managers;
@@ -14,7 +13,6 @@ public sealed class EndpointContext(
     public IWsConnectionManager Manager => context.Manager;
 
     public HttpContext Context => context.Context;
-    public WebSocket Socket => context.Socket;
 
     public IServiceProvider Services => services;
     public WsEndpointInfo Endpoint => endpoint;

@@ -8,7 +8,5 @@ public interface IGlobalContext
 {
     IWsConnection Connection { get; }
     IWsConnectionManager Manager { get; }
-
     HttpContext Context { get; }
-    WebSocket Socket { get; }
 }
