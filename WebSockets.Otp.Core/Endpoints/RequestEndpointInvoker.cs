@@ -2,7 +2,7 @@
 using WebSockets.Otp.Abstractions.Endpoints;
 using WebSockets.Otp.Abstractions.Middleware;
 
-namespace WebSockets.Otp.Core.Services.Endpoints;
+namespace WebSockets.Otp.Core.Endpoints;
 
 public sealed class RequestEndpointInvoker<TWsEndpoint, TRequest>
     (IWsPreProcessor<TRequest>[] preProcessors, IWsPostProcessor<TRequest>[] postProcessors) : IEndpointInvoker

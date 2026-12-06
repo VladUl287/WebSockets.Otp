@@ -2,9 +2,8 @@
 using WebSockets.Otp.Abstractions.Connection;
 using WebSockets.Otp.Abstractions.Serializers;
 using WebSockets.Otp.Abstractions.Utils;
-using WebSockets.Otp.Core.Models;
 
-namespace WebSockets.Otp.Core.Services;
+namespace WebSockets.Otp.Core.Models;
 
 public sealed class DefaultConnectionFactory(IIdProvider idProvider) : IWsConnectionFactory
 {

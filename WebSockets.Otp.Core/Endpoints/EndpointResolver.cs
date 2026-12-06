@@ -4,7 +4,7 @@ using WebSockets.Otp.Abstractions.Endpoints;
 using WebSockets.Otp.Abstractions.Utils;
 using WebSockets.Otp.Core.Utils;
 
-namespace WebSockets.Otp.Core.Services.Endpoints;
+namespace WebSockets.Otp.Core.Endpoints;
 
 public unsafe sealed class EndpointResolver : ITrieResolver<WsEndpointInfo>
 {

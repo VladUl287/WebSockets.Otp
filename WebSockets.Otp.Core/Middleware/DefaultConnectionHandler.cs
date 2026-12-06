@@ -11,7 +11,7 @@ using WebSockets.Otp.Abstractions.Transport;
 using WebSockets.Otp.Abstractions.Utils;
 using WebSockets.Otp.Core.Logging;
 
-namespace WebSockets.Otp.Core.Services;
+namespace WebSockets.Otp.Core.Middleware;
 
 public sealed class DefaultConnectionHandler(
     IWsConnectionManager connectionManager, IWsConnectionFactory connectionFactory, IHandshakeHandler handshakeService,
@@ -40,7 +40,7 @@ public sealed class DefaultConnectionHandler(
 
         logger.ConnectionEstablished(connection.Id, context);
 
-        await RunSessionAsync(connection, serializer, context, socket, options, token);
+        await RunSessionAsync(connection, serializer, context, options, token);
     }
 
     private async ValueTask<Result<IMessageSerializer, Error>> NegotiateAsync(
@@ -78,10 +78,9 @@ public sealed class DefaultConnectionHandler(
     }
 
     private async Task RunSessionAsync(
-        IWsConnection connection, IMessageSerializer serializer, HttpContext context,
-        WebSocket socket, WsOptions options, CancellationToken token)
+        IWsConnection connection, IMessageSerializer serializer, HttpContext context, WsOptions options, CancellationToken token)
     {
-        var globalContext = contextFactory.Create(connection, context, socket);
+        var globalContext = contextFactory.Create(connection, context);
         try
         {
             options.OnConnected?.Invoke(globalContext);

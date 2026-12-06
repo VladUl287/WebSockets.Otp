@@ -4,7 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 using WebSockets.Otp.Abstractions.Endpoints;
 using WebSockets.Otp.Abstractions.Utils;
 
-namespace WebSockets.Otp.Core.Services.Endpoints;
+namespace WebSockets.Otp.Core.Endpoints;
 
 public sealed class EndpointAuthorizer : IEndpointAuthorizer
 {

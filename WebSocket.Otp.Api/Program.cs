@@ -1,15 +1,11 @@
 using Microsoft.AspNetCore.Authentication.JwtBearer;
-using Microsoft.AspNetCore.Authorization;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
-using StackExchange.Redis;
 using System.Security.Claims;
 using System.Text;
-using WebSockets.Otp.Api;
 using WebSockets.Otp.Api.Database;
 using WebSockets.Otp.Core.Extensions;
-using WebSockets.Otp.MessagePack.Extensions;
-using WebSockets.Otp.Redis.Extensions;
+using WebSockets.Otp.Core.Middleware;
 
 var builder = WebApplication.CreateBuilder(args);
 {

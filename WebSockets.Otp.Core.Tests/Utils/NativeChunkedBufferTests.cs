@@ -1,5 +1,5 @@
 ﻿using System.Buffers;
-using WebSockets.Otp.Core.Services.Utils;
+using WebSockets.Otp.Core.Utils;
 
 namespace WebSockets.Otp.Core.Tests.Utils;
 

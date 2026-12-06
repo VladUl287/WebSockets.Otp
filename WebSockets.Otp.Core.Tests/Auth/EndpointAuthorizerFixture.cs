@@ -2,7 +2,7 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.Extensions.DependencyInjection;
 using WebSockets.Otp.Abstractions.Endpoints;
-using WebSockets.Otp.Core.Services.Endpoints;
+using WebSockets.Otp.Core.Endpoints;
 
 namespace WebSockets.Otp.Core.Tests.Auth;
 

@@ -12,7 +12,7 @@ using WebSockets.Otp.Abstractions.Options;
 using WebSockets.Otp.Abstractions.Serializers;
 using WebSockets.Otp.Abstractions.Transport;
 using WebSockets.Otp.Abstractions.Utils;
-using WebSockets.Otp.Core.Services;
+using WebSockets.Otp.Core.Middleware;
 
 namespace WebSockets.Otp.Core.Tests;
 
@@ -201,7 +201,7 @@ public sealed class DefaultConnectionHandlerTests
         await handler.HandleAsync(context, DefaultOptions());
 
         mocks.ContextFactory.Verify(
-            c => c.CreateGlobal(It.IsAny<IWsConnection>(), It.IsAny<HttpContext>(), It.IsAny<WebSocket>()),
+            c => c.Create(It.IsAny<IWsConnection>(), It.IsAny<HttpContext>()),
             Times.Never);
         mocks.MessageProcessor.Verify(
             p => p.Process(It.IsAny<IGlobalContext>(), It.IsAny<IMessageSerializer>(), It.IsAny<WsOptions>(), It.IsAny<CancellationToken>()),
@@ -248,7 +248,7 @@ public sealed class DefaultConnectionHandlerTests
             .Setup(m => m.TryRemove(connectionId, It.IsAny<CancellationToken>()))
             .ReturnsAsync(true);
         mocks.ContextFactory
-            .Setup(c => c.CreateGlobal(connection.Object, It.IsAny<HttpContext>(), It.IsAny<WebSocket>()))
+            .Setup(c => c.Create(It.IsAny<IWsConnection>(), It.IsAny<HttpContext>()))
             .Returns(globalContext);
         mocks.MessageProcessor
             .Setup(p => p.Process(globalContext, serializer, options, It.IsAny<CancellationToken>()))
@@ -291,7 +291,7 @@ public sealed class DefaultConnectionHandlerTests
             .Setup(m => m.TryAdd(It.IsAny<IWsConnection>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(true);
         mocks.ContextFactory
-            .Setup(c => c.CreateGlobal(It.IsAny<IWsConnection>(), It.IsAny<HttpContext>(), It.IsAny<WebSocket>()))
+            .Setup(c => c.Create(It.IsAny<IWsConnection>(), It.IsAny<HttpContext>()))
             .Returns(globalContext);
 
         CancellationToken observed = default;
@@ -343,7 +343,7 @@ public sealed class DefaultConnectionHandlerTests
             .Setup(m => m.TryRemove(connectionId, It.IsAny<CancellationToken>()))
             .ReturnsAsync(true);
         mocks.ContextFactory
-            .Setup(c => c.CreateGlobal(connection.Object, It.IsAny<HttpContext>(), It.IsAny<WebSocket>()))
+            .Setup(c => c.Create(It.IsAny<IWsConnection>(), It.IsAny<HttpContext>()))
             .Returns(globalContext);
         mocks.MessageProcessor
             .Setup(p => p.Process(globalContext, serializer, options, It.IsAny<CancellationToken>()))
@@ -395,7 +395,7 @@ public sealed class DefaultConnectionHandlerTests
             .Setup(m => m.TryRemove(connectionId, It.IsAny<CancellationToken>()))
             .ReturnsAsync(true);
         mocks.ContextFactory
-            .Setup(c => c.CreateGlobal(connection.Object, It.IsAny<HttpContext>(), It.IsAny<WebSocket>()))
+            .Setup(c => c.Create(It.IsAny<IWsConnection>(), It.IsAny<HttpContext>()))
             .Returns(globalContext);
         mocks.MessageProcessor
             .Setup(p => p.Process(globalContext, serializer, options, It.IsAny<CancellationToken>()))
@@ -447,7 +447,7 @@ public sealed class DefaultConnectionHandlerTests
             .Setup(m => m.TryRemove(connectionId, It.IsAny<CancellationToken>()))
             .ReturnsAsync(true);
         mocks.ContextFactory
-            .Setup(c => c.CreateGlobal(connection.Object, It.IsAny<HttpContext>(), It.IsAny<WebSocket>()))
+            .Setup(c => c.Create(It.IsAny<IWsConnection>(), It.IsAny<HttpContext>()))
             .Returns(globalContext);
         mocks.MessageProcessor
             .Setup(p => p.Process(globalContext, serializer, options, It.IsAny<CancellationToken>()))

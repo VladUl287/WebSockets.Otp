@@ -3,7 +3,7 @@ using System.Net.WebSockets;
 using System.Text;
 using System.Text.Json;
 using WebSockets.Otp.Abstractions.Connection;
-using WebSockets.Otp.Core.Services.Serializers;
+using WebSockets.Otp.Core.Serializers;
 
 namespace WebSockets.Otp.Core.Tests.Serializers;
 

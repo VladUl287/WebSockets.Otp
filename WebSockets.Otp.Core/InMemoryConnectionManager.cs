@@ -5,7 +5,7 @@ using System.Collections.Immutable;
 using WebSockets.Otp.Abstractions.Connection;
 using WebSockets.Otp.Abstractions.Utils;
 
-namespace WebSockets.Otp.Core.Services;
+namespace WebSockets.Otp.Core;
 
 public sealed class InMemoryConnectionManager(ObjectPool<ArrayBufferWriter<byte>> objectPool) : IWsConnectionManager
 {

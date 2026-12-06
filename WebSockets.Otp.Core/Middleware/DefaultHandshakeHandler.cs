@@ -7,7 +7,7 @@ using WebSockets.Otp.Abstractions.Transport;
 using WebSockets.Otp.Abstractions.Utils;
 using WebSockets.Otp.Core.Extensions;
 
-namespace WebSockets.Otp.Core.Services;
+namespace WebSockets.Otp.Core.Middleware;
 
 public sealed class DefaultHandshakeHandler(ISerializerStore store, IMessageEnumerator enumerator) : IHandshakeHandler
 {
@@ -22,7 +22,7 @@ public sealed class DefaultHandshakeHandler(ISerializerStore store, IMessageEnum
         WebSocket socket, WsOptions options, CancellationToken token)
     {
         var messages = enumerator.EnumerateAsync(socket, options, token);
-        var handshakeBuffer = await AsyncEnumerableExtensions.FirstOrDefaultAsync(messages, token);
+        var handshakeBuffer = await messages.FirstOrDefaultAsync(token);
 
         if (handshakeBuffer is null)
             return new Error<string>("Handshake failed: no initial message received.");

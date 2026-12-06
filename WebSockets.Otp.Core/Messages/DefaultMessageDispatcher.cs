@@ -10,7 +10,7 @@ using WebSockets.Otp.Abstractions.Utils;
 using WebSockets.Otp.Core.Extensions;
 using WebSockets.Otp.Core.Logging;
 
-namespace WebSockets.Otp.Core.Services;
+namespace WebSockets.Otp.Core.Messages;
 
 public class DefaultMessageDispatcher(
     IServiceScopeFactory scopeFactory, IContextFactory contextFactory, ITrieResolver<WsEndpointInfo> endpointResolver,

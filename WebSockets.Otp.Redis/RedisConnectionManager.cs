@@ -4,6 +4,7 @@ using StackExchange.Redis;
 using System.Buffers;
 using System.Collections.Concurrent;
 using WebSockets.Otp.Abstractions.Connection;
+using WebSockets.Otp.Abstractions.Utils;
 
 namespace WebSockets.Otp.Redis;
 
@@ -272,5 +273,10 @@ public sealed class RedisConnectionManager : IWsConnectionManager, IAsyncDisposa
             await _sub.UnsubscribeAsync(_groupRedisChannel);
         }
         catch { }
+    }
+
+    public ValueTask Send(WsTarget target, WsMessage envelope, CancellationToken ct = default)
+    {
+        throw new NotImplementedException();
     }
 }

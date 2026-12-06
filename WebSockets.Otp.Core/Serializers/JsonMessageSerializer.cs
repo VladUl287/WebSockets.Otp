@@ -4,7 +4,7 @@ using System.Net.WebSockets;
 using WebSockets.Otp.Abstractions.Serializers;
 using WebSockets.Otp.Abstractions.Connection;
 
-namespace WebSockets.Otp.Core.Services.Serializers;
+namespace WebSockets.Otp.Core.Serializers;
 
 public sealed class JsonMessageSerializer(JsonSerializerOptions options) : IMessageSerializer
 {

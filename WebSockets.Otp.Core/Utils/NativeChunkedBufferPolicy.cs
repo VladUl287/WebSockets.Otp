@@ -2,7 +2,7 @@
 using WebSockets.Otp.Abstractions.Options;
 using WebSockets.Otp.Abstractions.Transport;
 
-namespace WebSockets.Otp.Core.Services.Utils;
+namespace WebSockets.Otp.Core.Utils;
 
 public sealed class NativeChunkedBufferPolicy(WsConfig options) : IPooledObjectPolicy<IMessageBuffer>
 {

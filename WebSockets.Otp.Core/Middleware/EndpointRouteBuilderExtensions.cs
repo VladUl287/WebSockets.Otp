@@ -5,9 +5,8 @@ using Microsoft.Extensions.DependencyInjection;
 using WebSockets.Otp.Abstractions.Contracts;
 using WebSockets.Otp.Abstractions.Endpoints;
 using WebSockets.Otp.Abstractions.Options;
-using WebSockets.Otp.Core.Models;
 
-namespace WebSockets.Otp.Core.Extensions;
+namespace WebSockets.Otp.Core.Middleware;
 
 public static class EndpointRouteBuilderExtensions
 {

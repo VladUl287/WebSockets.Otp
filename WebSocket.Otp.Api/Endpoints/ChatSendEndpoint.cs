@@ -1,22 +1,25 @@
-﻿using Microsoft.AspNetCore.Authentication.JwtBearer;
-using Microsoft.AspNetCore.Authorization;
-using Microsoft.EntityFrameworkCore;
-using WebSockets.Otp.Abstractions.Attributes;
+﻿using WebSockets.Otp.Abstractions.Attributes;
 using WebSockets.Otp.Abstractions.Endpoints;
-using WebSockets.Otp.Api.Database;
-using WebSockets.Otp.Api.Database.Models;
+using WebSockets.Otp.Abstractions.Exceptions;
+using WebSockets.Otp.Abstractions.Utils;
 using WebSockets.Otp.Api.Models;
-using WebSockets.Otp.Core.Models;
 
 namespace WebSockets.Otp.Api.Endpoints;
 
 //[Authorize(Policy = "test")]
+[WsProcessor<LogPreProcessor<ChatMessage>>]
 [WsEndpoint("chat/message/send", ServiceLifetime.Scoped)]
-public sealed class ChatSendEndpoint :
-    WsEndpoint<ChatMessage, ChatMessage>
+public sealed class ChatSendEndpoint : WsEndpoint<ChatMessage, WsResult<ChatMessage>>
 {
-    public override async Task<ChatMessage> HandleAsync(ChatMessage request, IEndpointContext ctx)
+    public override async Task<WsResult<ChatMessage>> HandleAsync(ChatMessage request, IEndpointContext ctx)
     {
+        if (string.IsNullOrEmpty(request.Content))
+        {
+            throw new WsException("");
+            //await ctx.Response.FailAsync("");
+            return WsResult.Fail("");
+        }
+
         var result = new ChatMessage
         {
             Content = request.Content,
@@ -24,13 +27,7 @@ public sealed class ChatSendEndpoint :
             ChatId = request.ChatId,
         };
 
-        //await ctx.Send
-        //   .All()
-        //   .SendAsync("notify/message/receive", new
-        //   {
-        //       Message = request.Content
-        //   }, default);
-
-        return result;
+        //await ctx.Response.CompleteAsync(result);
+        return WsResult.None();
     }
 }

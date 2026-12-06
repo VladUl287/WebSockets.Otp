@@ -2,7 +2,7 @@
 using System.Diagnostics.CodeAnalysis;
 using WebSockets.Otp.Abstractions.Serializers;
 
-namespace WebSockets.Otp.Core.Services.Serializers;
+namespace WebSockets.Otp.Core.Serializers;
 
 public sealed class DefaultSerializerStore : ISerializerStore
 {

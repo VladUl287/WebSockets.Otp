@@ -4,7 +4,7 @@ using WebSockets.Otp.Abstractions.Options;
 using WebSockets.Otp.Abstractions.Serializers;
 using WebSockets.Otp.Abstractions.Transport;
 
-namespace WebSockets.Otp.Core.Processors;
+namespace WebSockets.Otp.Core.Messages.Processors;
 
 public sealed class ParallelMessageProcessor(IMessageDispatcher dispatcher, IMessageEnumerator enumerator) : IMessageProcessor
 {

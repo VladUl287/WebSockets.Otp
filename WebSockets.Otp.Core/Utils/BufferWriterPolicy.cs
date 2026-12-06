@@ -2,7 +2,7 @@
 using System.Buffers;
 using WebSockets.Otp.Abstractions.Options;
 
-namespace WebSockets.Otp.Core.Services.Utils;
+namespace WebSockets.Otp.Core.Utils;
 
 public sealed class BufferWriterPolicy(WsConfig options) : PooledObjectPolicy<ArrayBufferWriter<byte>>
 {

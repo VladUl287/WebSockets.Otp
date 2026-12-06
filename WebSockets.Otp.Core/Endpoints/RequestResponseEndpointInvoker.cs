@@ -4,7 +4,7 @@ using WebSockets.Otp.Abstractions.Endpoints;
 using WebSockets.Otp.Abstractions.Middleware;
 using WebSockets.Otp.Core.Extensions;
 
-namespace WebSockets.Otp.Core.Services.Endpoints;
+namespace WebSockets.Otp.Core.Endpoints;
 
 public sealed class RequestResponseEndpointInvoker<TWsEndpoint, TRequest, TResponse>(
     IWsPreProcessor<TRequest>[] preProcessors, IWsPostProcessor<TRequest, TResponse>[] postProcessors) : IEndpointInvoker

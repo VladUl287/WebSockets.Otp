@@ -3,23 +3,21 @@ using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.Features;
-using Microsoft.Diagnostics.Tracing.Parsers.MicrosoftWindowsTCPIP;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
 using System.Net.WebSockets;
 using System.Security.Claims;
 using System.Text;
 using WebSockets.Otp.Abstractions.Attributes;
 using WebSockets.Otp.Abstractions.Connection;
-using WebSockets.Otp.Abstractions.Contracts;
 using WebSockets.Otp.Abstractions.Endpoints;
+using WebSockets.Otp.Abstractions.Middleware;
 using WebSockets.Otp.Abstractions.Options;
 using WebSockets.Otp.Abstractions.Serializers;
 using WebSockets.Otp.Abstractions.Transport;
 using WebSockets.Otp.Core.Extensions;
-using WebSockets.Otp.Core.Services.Utils;
+using WebSockets.Otp.Core.Utils;
 
 namespace WebSockets.Otp.Benchmark;
 
@@ -95,7 +93,7 @@ public class MessageDispatcherBenchmark
         var socket = await ctx.WebSockets.AcceptWebSocketAsync();
         var connection = connectionFactory.Create(socket, _serializer);
 
-        _globalContext = contextFactory.CreateGlobal(connection, ctx, socket);
+        _globalContext = contextFactory.Create(connection, ctx);
 
         _buffer = new NativeChunkedBuffer(Frame.Length);
         _buffer.Write(Frame);

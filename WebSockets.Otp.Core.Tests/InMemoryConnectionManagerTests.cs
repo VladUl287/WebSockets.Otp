@@ -4,7 +4,6 @@ using System.Buffers;
 using System.Net.WebSockets;
 using WebSockets.Otp.Abstractions.Connection;
 using WebSockets.Otp.Abstractions.Serializers;
-using WebSockets.Otp.Core.Services;
 
 namespace WebSockets.Otp.Core.Tests;
 

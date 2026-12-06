@@ -7,7 +7,7 @@ using WebSockets.Otp.Abstractions.Endpoints;
 using WebSockets.Otp.Abstractions.Options;
 using WebSockets.Otp.Abstractions.Serializers;
 using WebSockets.Otp.Abstractions.Transport;
-using WebSockets.Otp.Core.Processors;
+using WebSockets.Otp.Core.Messages.Processors;
 
 namespace WebSockets.Otp.Core.Tests.Processors;
 

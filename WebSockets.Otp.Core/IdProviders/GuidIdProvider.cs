@@ -1,6 +1,6 @@
 ﻿using WebSockets.Otp.Abstractions.Utils;
 
-namespace WebSockets.Otp.Core.Services.IdProviders;
+namespace WebSockets.Otp.Core.IdProviders;
 
 public sealed class GuidIdProvider : IIdProvider
 {

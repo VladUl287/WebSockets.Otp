@@ -4,7 +4,7 @@ using System.Runtime.CompilerServices;
 using WebSockets.Otp.Abstractions.Options;
 using WebSockets.Otp.Abstractions.Transport;
 
-namespace WebSockets.Otp.Core.Services;
+namespace WebSockets.Otp.Core.Messages;
 
 public sealed class MessageEnumerator(ObjectPool<IMessageBuffer> bufferPool) : IMessageEnumerator
 {

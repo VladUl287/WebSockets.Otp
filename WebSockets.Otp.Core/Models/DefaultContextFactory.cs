@@ -1,9 +1,8 @@
 ﻿using Microsoft.AspNetCore.Http;
 using WebSockets.Otp.Abstractions.Connection;
 using WebSockets.Otp.Abstractions.Endpoints;
-using WebSockets.Otp.Core.Models;
 
-namespace WebSockets.Otp.Core.Services;
+namespace WebSockets.Otp.Core.Models;
 
 public sealed class DefaultContextFactory(IWsConnectionManager manager) : IContextFactory
 {

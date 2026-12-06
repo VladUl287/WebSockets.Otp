@@ -1,6 +1,6 @@
 ﻿using Microsoft.AspNetCore.Builder;
 
-namespace WebSockets.Otp.Core.Models;
+namespace WebSockets.Otp.Core.Middleware;
 
 public sealed class WsEndpointConventionBuilder(IEndpointConventionBuilder innerBuilder) : IEndpointConventionBuilder
 {

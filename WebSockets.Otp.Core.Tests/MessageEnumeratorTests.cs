@@ -4,7 +4,7 @@ using System.Buffers;
 using System.Net.WebSockets;
 using WebSockets.Otp.Abstractions.Options;
 using WebSockets.Otp.Abstractions.Transport;
-using WebSockets.Otp.Core.Services;
+using WebSockets.Otp.Core.Messages;
 
 namespace WebSockets.Otp.Core.Tests;
 

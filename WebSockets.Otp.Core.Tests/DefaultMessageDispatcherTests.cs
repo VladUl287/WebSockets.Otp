@@ -10,7 +10,7 @@ using WebSockets.Otp.Abstractions.Serializers;
 using WebSockets.Otp.Abstractions.Transport;
 using WebSockets.Otp.Abstractions.Utils;
 using WebSockets.Otp.Core.Extensions;
-using WebSockets.Otp.Core.Services;
+using WebSockets.Otp.Core.Messages;
 
 namespace WebSockets.Otp.Core.Tests;
 
@@ -32,16 +32,13 @@ public class DefaultMessageDispatcherTests
 
     private sealed class FakeAuthorizer : IEndpointAuthorizer
     {
-        public Func<WsEndpointInfo, Task<Result<Success, Error<string>>>> Handler { get; set; }
-            = _ => Task.FromResult(ResultOk());
+        public Func<WsEndpointInfo, Task<Result<Success, string>>> Handler { get; set; } = _ => Task.FromResult(ResultOk());
 
-        public Task<Result<Success, Error<string>>> AuthorizeAsync(
-            IServiceProvider services, HttpContext context, WsEndpointInfo info)
-            => Handler(info);
+        public Task<Result<Success, string>> AuthorizeAsync(IServiceProvider services, HttpContext context, WsEndpointInfo info) => Handler(info);
     }
 
-    private static Result<Success, Error<string>> ResultOk() => new Success();
-    private static Result<Success, Error<string>> ResultErr(string message) => new Error<string>(message);
+    private static Result<Success, string> ResultOk() => new Success();
+    private static Result<Success, string> ResultErr(string message) => message;
 
 
     private sealed class Fixture : IDisposable
@@ -70,7 +67,7 @@ public class DefaultMessageDispatcherTests
                 Metadata = withMetadata
                     ? new EndpointMetadataCollection(new object())
                     : EndpointMetadataCollection.Empty,
-                Invoker = Invoker,
+                InvokerFactory = null
             };
 
             var services = new ServiceCollection();
@@ -106,7 +103,7 @@ public class DefaultMessageDispatcherTests
         {
             Serializer
                 .ReadHeaders(Arg.Any<ReadOnlyMemory<byte>>())
-                .Returns(new MessageHeaders(correlationId, key, default));
+                .Returns(new MessageHeaders((CorrelationId)correlationId, key, default));
             return this;
         }
 
@@ -314,7 +311,7 @@ public class DefaultMessageDispatcherTests
         ReadOnlyMemory<byte> key = new byte[] { 1, 2, 3 };
         ReadOnlyMemory<byte> value = new byte[] { 4, 5, 6 };
 
-        var headers = new MessageHeaders(42u, key, value);
+        var headers = new MessageHeaders((CorrelationId)42u, key, value);
 
         Assert.Equal(42u, headers.CorrelationId);
         Assert.Equal(key, headers.Key);
@@ -327,8 +324,8 @@ public class DefaultMessageDispatcherTests
         ReadOnlyMemory<byte> key = new byte[] { 1 };
         ReadOnlyMemory<byte> value = new byte[] { 2 };
 
-        var a = new MessageHeaders(1, key, value);
-        var b = new MessageHeaders(1, key, value);
+        var a = new MessageHeaders((CorrelationId)1, key, value);
+        var b = new MessageHeaders((CorrelationId)1, key, value);
 
         Assert.Equal(a, b);
     }
@@ -336,7 +333,7 @@ public class DefaultMessageDispatcherTests
     [Fact]
     public void Key_And_Value_Can_Be_Empty()
     {
-        var headers = new MessageHeaders(0, default, default);
+        var headers = new MessageHeaders((CorrelationId)0, default, default);
 
         Assert.True(headers.Key.IsEmpty);
         Assert.True(headers.Value.IsEmpty);
@@ -347,7 +344,7 @@ public class DefaultMessageDispatcherTests
     {
         var manager = Substitute.For<IWsConnectionManager>();
 
-        await manager.TrySendErrorAsync("conn", 0u, WsErrorCode.Internal, "boom", CancellationToken.None);
+        await manager.TryFailAsync("conn", (CorrelationId)0u, WsErrorCode.Internal, "boom", CancellationToken.None);
 
         await manager.DidNotReceive()
             .Send(Arg.Any<string>(), Arg.Any<WsMessage>(), Arg.Any<CancellationToken>());
@@ -363,7 +360,7 @@ public class DefaultMessageDispatcherTests
             .Send("conn", Arg.Do<WsMessage>(m => captured = m), Arg.Any<CancellationToken>())
             .Returns(ValueTask.CompletedTask);
 
-        await manager.TrySendErrorAsync("conn", 7u, WsErrorCode.Unauthorized, "denied", CancellationToken.None);
+        await manager.TryFailAsync("conn", (CorrelationId)7u, WsErrorCode.Unauthorized, "denied", CancellationToken.None);
 
         var err = Assert.IsType<ErrorMessage>(captured);
         Assert.Equal(7u, err.CorrelationId);
@@ -377,7 +374,7 @@ public class DefaultMessageDispatcherTests
         var manager = Substitute.For<IWsConnectionManager>();
         using var cts = new CancellationTokenSource();
 
-        await manager.TrySendErrorAsync("conn-x", 1u, WsErrorCode.Internal, "x", cts.Token);
+        await manager.TryFailAsync("conn-x", (CorrelationId)1u, WsErrorCode.Internal, "x", cts.Token);
 
         await manager.Received(1).Send("conn-x", Arg.Any<WsMessage>(), cts.Token);
     }
@@ -388,7 +385,7 @@ public class DefaultMessageDispatcherTests
         Scope = ServiceLifetime.Singleton,
         Type = typeof(object),
         Metadata = EndpointMetadataCollection.Empty,
-        Invoker = Substitute.For<IEndpointInvoker>(),
+        InvokerFactory = Substitute.For<Func<IServiceProvider, IEndpointInvoker>>(),
     };
 
     [Fact]

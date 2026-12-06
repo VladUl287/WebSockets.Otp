@@ -5,7 +5,7 @@ using System.Text.Json;
 using WebSockets.Otp.Abstractions.Options;
 using WebSockets.Otp.Abstractions.Serializers;
 using WebSockets.Otp.Abstractions.Transport;
-using WebSockets.Otp.Core.Services;
+using WebSockets.Otp.Core.Middleware;
 
 namespace WebSockets.Otp.Core.Tests;
 
