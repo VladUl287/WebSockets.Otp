@@ -219,11 +219,10 @@ public static class ServiceCollectionExtensions
                         var resultArgs = genericArgs[1].GetGenericArguments();
 
                         var invokerType = typeof(RequestTypedResponseEndpointInvoker<,,>)
-                            .MakeGenericType(genericArgs[0], resultArgs[0], resultArgs[1]);
+                            .MakeGenericType(endpType, genericArgs[0], resultArgs[0]);
 
                         invokerFactory = (services) =>
                         {
-    
                             var preProcessors = compileTypedPreProcessor.Invoke(null, [services, preProcessorsTypes]);
                             var postProcessors = compileTypedPostProcessor.Invoke(null, [services, postProcessorsTypes]);
                             return (IEndpointInvoker)Activator.CreateInstance(invokerType, preProcessors, postProcessors)!;
