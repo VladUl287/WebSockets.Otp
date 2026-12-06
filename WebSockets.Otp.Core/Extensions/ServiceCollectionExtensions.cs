@@ -212,22 +212,47 @@ public static class ServiceCollectionExtensions
 
                     if (genericArgs.Length == 2)
                     {
-                        var invokerType = typeof(RequestResponseEndpointInvoker<,,>).MakeGenericType(endpointType, genericArgs[0], genericArgs[1]);
-
-                        invokerFactory = (services) =>
+                        if (genericArgs[1].IsGenericType && genericArgs[1].GetGenericTypeDefinition() == typeof(WsResult<>))
                         {
-                            var compileTypedPreProcessor = typeof(PreProcessorCompiler)
-                                .GetMethod(nameof(PreProcessorCompiler.CompileTyped))!
-                                .MakeGenericMethod(genericArgs[0]);
-                            var preProcessors = compileTypedPreProcessor.Invoke(null, [services, preProcessorsTypes]);
+                            var resultArgs = genericArgs[1].GetGenericArguments();
 
-                            var compileTypedPostProcessor = typeof(PostProcessoCompiler)
-                                .GetMethod(nameof(PostProcessoCompiler.CompileTyped), 2, [typeof(IServiceProvider), typeof(IReadOnlyList<Type>)])!
-                                .MakeGenericMethod(genericArgs[0], genericArgs[1]);
-                            var postProcessors = compileTypedPostProcessor.Invoke(null, [services, postProcessorsTypes]);
+                            var invokerType = typeof(RequestTypedResponseEndpointInvoker<,,>)
+                                .MakeGenericType(genericArgs[0], resultArgs[0], resultArgs[1]);
 
-                            return (IEndpointInvoker)Activator.CreateInstance(invokerType, preProcessors, postProcessors)!;
-                        };
+                            invokerFactory = (services) =>
+                            {
+                                var compileTypedPreProcessor = typeof(PreProcessorCompiler)
+                                    .GetMethod(nameof(PreProcessorCompiler.CompileTyped))!
+                                    .MakeGenericMethod(genericArgs[0]);
+                                var preProcessors = compileTypedPreProcessor.Invoke(null, [services, preProcessorsTypes]);
+
+                                var compileTypedPostProcessor = typeof(PostProcessoCompiler)
+                                    .GetMethod(nameof(PostProcessoCompiler.CompileTyped), 2, [typeof(IServiceProvider), typeof(IReadOnlyList<Type>)])!
+                                    .MakeGenericMethod(genericArgs[0], genericArgs[1]);
+                                var postProcessors = compileTypedPostProcessor.Invoke(null, [services, postProcessorsTypes]);
+
+                                return (IEndpointInvoker)Activator.CreateInstance(invokerType, preProcessors, postProcessors)!;
+                            };
+                        }
+                        else
+                        {
+                            var invokerType = typeof(RequestResponseEndpointInvoker<,,>).MakeGenericType(endpointType, genericArgs[0], genericArgs[1]);
+
+                            invokerFactory = (services) =>
+                            {
+                                var compileTypedPreProcessor = typeof(PreProcessorCompiler)
+                                    .GetMethod(nameof(PreProcessorCompiler.CompileTyped))!
+                                    .MakeGenericMethod(genericArgs[0]);
+                                var preProcessors = compileTypedPreProcessor.Invoke(null, [services, preProcessorsTypes]);
+
+                                var compileTypedPostProcessor = typeof(PostProcessoCompiler)
+                                    .GetMethod(nameof(PostProcessoCompiler.CompileTyped), 2, [typeof(IServiceProvider), typeof(IReadOnlyList<Type>)])!
+                                    .MakeGenericMethod(genericArgs[0], genericArgs[1]);
+                                var postProcessors = compileTypedPostProcessor.Invoke(null, [services, postProcessorsTypes]);
+
+                                return (IEndpointInvoker)Activator.CreateInstance(invokerType, preProcessors, postProcessors)!;
+                            };
+                        }
                     }
                     else if (genericArgs.Length == 1)
                     {
