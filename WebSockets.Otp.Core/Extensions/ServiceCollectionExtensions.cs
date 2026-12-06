@@ -24,8 +24,7 @@ using WebSockets.Otp.Core.Middleware;
 using WebSockets.Otp.Core.Models;
 using WebSockets.Otp.Core.Processors;
 using WebSockets.Otp.Core.Serializers;
-using WebSockets.Otp.Core.Services.Serializers;
-using WebSockets.Otp.Core.Services.Utils;
+using WebSockets.Otp.Core.Utils;
 
 namespace WebSockets.Otp.Core.Extensions;
 
