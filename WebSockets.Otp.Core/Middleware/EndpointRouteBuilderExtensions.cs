@@ -10,7 +10,7 @@ namespace WebSockets.Otp.Core.Middleware;
 
 public static class EndpointRouteBuilderExtensions
 {
-    public static WsEndpointConventionBuilder MapEndpoints(
+    public static WsEndpointConventionBuilder MapWsEndpoints(
         this IEndpointRouteBuilder builder, string pattern, Action<WsConfig>? configure = null)
     {
         ArgumentNullException.ThrowIfNull(builder, nameof(builder));
