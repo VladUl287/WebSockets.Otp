@@ -22,20 +22,20 @@ public sealed class DefaultHandshakeHandler(ISerializerStore store, IMessageEnum
         WebSocket socket, WsOptions options, CancellationToken token)
     {
         var messages = enumerator.EnumerateAsync(socket, options, token);
-        var handshakeBuffer = await AsyncEnumerableExtensions.FirstOrDefaultAsync(messages, token);
 
+        var handshakeBuffer = await AsyncEnumerableExtensions.FirstOrDefaultAsync(messages, token);
         if (handshakeBuffer is null)
-            return new Error<string>("Handshake failed: no initial message received.");
+            return new Error<string>("No initial message received.");
 
         try
         {
             var handshakeOptions = JsonSerializer.Deserialize<WsHandshakeOptions>(handshakeBuffer.Memory.Span, DefaultOptions);
 
             if (handshakeOptions is null)
-                return new Error<string>("Handshake failed: could not deserialize handshake options.");
+                return new Error<string>("Could not deserialize handshake options.");
 
             if (!store.TryGet(handshakeOptions.Protocol, out _))
-                return new Error<string>($"Handshake failed: unsupported transfer protocol '{handshakeOptions.Protocol}'.");
+                return new Error<string>($"Unsupported transfer protocol '{handshakeOptions.Protocol}'.");
 
             await socket.SendAsync(ResponseBytes, WebSocketMessageType.Text, true, token);
             return handshakeOptions;
