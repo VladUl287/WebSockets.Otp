@@ -1,4 +1,5 @@
 ﻿using Microsoft.Extensions.DependencyInjection;
+using System.Reflection.Metadata.Ecma335;
 using WebSockets.Otp.Abstractions.Connection;
 using WebSockets.Otp.Abstractions.Endpoints;
 using WebSockets.Otp.Abstractions.Middleware;
@@ -59,5 +60,10 @@ public sealed class RequestTypedResponseEndpointInvoker<TWsEndpoint, TRequest, T
                 return;
             }
         }
+
+        if (context.Response.IsCompleted)
+            return;
+
+        throw new InvalidOperationException("Response not provided by Endpoint");
     }
 }
