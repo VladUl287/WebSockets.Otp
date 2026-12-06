@@ -8,7 +8,7 @@ using WebSockets.Otp.Core.Extensions;
 namespace WebSockets.Otp.Core.Services.Endpoints;
 
 public sealed class RequestTypedResponseEndpointInvoker<TWsEndpoint, TRequest, TResponse>(
-    IWsPreProcessor<TRequest>[] preProcessors, IWsPostProcessor<TRequest, TResponse>[] postProcessors) : IEndpointInvoker
+    IWsPreProcessor<TRequest>[] preProcessors, IWsPostProcessor<TRequest, WsResult<TResponse>>[] postProcessors) : IEndpointInvoker
     where TWsEndpoint : WsEndpoint<TRequest, WsResult<TResponse>>
     where TRequest : notnull
     where TResponse : notnull
@@ -40,7 +40,7 @@ public sealed class RequestTypedResponseEndpointInvoker<TWsEndpoint, TRequest, T
             .HandleAsync(request, context);
 
         foreach (var postProcessor in postProcessors)
-            await postProcessor.PostProcessAsync(request, response.Value, context);
+            await postProcessor.PostProcessAsync(request, response, context);
 
         if (response.IsCompleted && context.Response.CanReply)
         {
