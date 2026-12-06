@@ -67,7 +67,6 @@ public sealed class DefaultConnectionHandler(
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested)
         {
-            logger.HandshakeCancelled(context);
             return new Error();
         }
         catch (Exception ex)
@@ -83,13 +82,17 @@ public sealed class DefaultConnectionHandler(
         var globalContext = contextFactory.Create(connection, context);
         try
         {
-            options.OnConnected?.Invoke(globalContext);
+            if (options.OnConnected is not null)
+                await options.OnConnected(globalContext);
+
             await messageProcessor.Process(globalContext, serializer, options, token);
         }
         finally
         {
             await connectionManager.TryRemove(connection.Id, token);
-            options.OnDisconnected?.Invoke(globalContext);
+
+            if (options.OnDisconnected is not null)
+                await options.OnDisconnected(globalContext);
         }
     }
 }

@@ -24,12 +24,6 @@ internal static partial class DefaultConnectionHandlerLogging
         this ILogger logger, Exception cause, RequestId requestId);
 
     [LoggerMessage(
-        Level = LogLevel.Debug,
-        Message = "Handshake cancelled: client disconnected. RequestId='{RequestId}'")]
-    public static partial void HandshakeCancelled(
-        this ILogger logger, RequestId requestId);
-
-    [LoggerMessage(
         Level = LogLevel.Error,
         Message = "Serializer not found for protocol='{Protocol}'. RequestId='{RequestId}'")]
     public static partial void SerializerNotFound(
