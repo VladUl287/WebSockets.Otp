@@ -11,21 +11,16 @@ public unsafe sealed class EndpointResolver : ITrieResolver<WsEndpointInfo>
     private readonly WsEndpointInfo[] _types;
     private readonly Func<ReadOnlyMemory<byte>, int, int> _resolve;
 
-    public EndpointResolver(byte[][] values, WsEndpointInfo[] types)
+    public EndpointResolver(IReadOnlyList<(byte[], WsEndpointInfo)> values)
     {
-        _types = types;
-        //var references = AppDomain.CurrentDomain.GetAssemblies()
-        //    .Where(a => !a.IsDynamic && !string.IsNullOrEmpty(a.Location))
-        //    .Select(a => MetadataReference.CreateFromFile(a.Location))
-        //    .Cast<MetadataReference>()
-        //    .ToList();
+        _types = [.. values.Select(c => c.Item2)];
 
         var references = new[]
         {
             MetadataReference.CreateFromFile(typeof(object).Assembly.Location)
         };
 
-        var code = CSharpTrieCodeGenerator.GenerateTrie(values);
+        var code = CSharpTrieCodeGenerator.GenerateTrie([.. values.Select(c => c.Item1)]);
         var assembly = CSharpCompiler.Compile(code, references);
         var type = assembly.GetType("GeneratedTrie") ?? throw new NullReferenceException();
         var method = type.GetMethod("Resolve") ?? throw new NullReferenceException();

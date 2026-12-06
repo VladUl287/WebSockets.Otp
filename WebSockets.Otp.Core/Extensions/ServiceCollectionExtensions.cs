@@ -112,6 +112,8 @@ public static class ServiceCollectionExtensions
 
     private static IServiceCollection AddCoreServices(this IServiceCollection services)
     {
+        services.AddSingleton<IContextFactory, DefaultContextFactory>();
+        services.AddSingleton<IEndpointAuthorizer, EndpointAuthorizer>();
         services.AddSingleton<IConnectionHandler, DefaultConnectionHandler>();
         services.AddSingleton<IMessageDispatcher, DefaultMessageDispatcher>();
         services.AddSingleton<IHandshakeHandler, DefaultHandshakeHandler>();
@@ -133,130 +135,80 @@ public static class ServiceCollectionExtensions
 
     private static IServiceCollection AddEndpoints(this IServiceCollection services, params Assembly[] assemblies)
     {
-        services.AddSingleton<IContextFactory, DefaultContextFactory>();
-        services.AddSingleton<IEndpointAuthorizer, EndpointAuthorizer>();
-
         var endpointsTypes = assemblies
             .SelectMany(assembly => assembly
                 .GetTypes()
                 .Where(type => type.IsWsEndpoint())
-            );
+            )
+            .ToArray();
 
-        var endpointsKeysBytes = new List<byte[]>();
-        var endpointsKeys = new HashSet<string>();
-        foreach (var endpointType in endpointsTypes)
+        var endpointMap = new List<(byte[], WsEndpointInfo)>(endpointsTypes.Length);
+        var endpKeys = new HashSet<string>();
+        foreach (var endpType in endpointsTypes)
         {
-            var attribute = endpointType.GetCustomAttribute<WsEndpointAttribute>() ??
-                throw new InvalidOperationException($"Type {endpointType.Name} is missing WsEndpointAttribute");
+            var endpAttr = endpType.GetCustomAttribute<WsEndpointAttribute>()!;
 
-            var endpointKey = attribute.Key;
+            if (!endpKeys.Add(endpAttr.Key))
+                throw new InvalidOperationException($"Duplicate WsEndpoint key detected: {endpAttr.Key} in type {endpType.Name}");
 
-            if (!endpointsKeys.Add(endpointKey))
-                throw new InvalidOperationException($"Duplicate WsEndpoint key detected: {endpointKey} in type {endpointType.Name}");
-
-            var serviceType = typeof(IWsEndpoint);
-            _ = attribute.Scope switch
+            _ = endpAttr.Scope switch
             {
-                ServiceLifetime.Singleton => services.AddSingleton(endpointType),
-                ServiceLifetime.Scoped => services.AddScoped(endpointType),
-                _ => services.AddTransient(endpointType),
+                ServiceLifetime.Singleton => services.AddSingleton(endpType),
+                ServiceLifetime.Scoped => services.AddScoped(endpType),
+                _ => services.AddTransient(endpType),
             };
 
-            endpointsKeysBytes.Add(Encoding.UTF8.GetBytes(endpointKey));
-        }
+            var processorsAttrs = endpType
+                   .GetCustomAttributes(inherit: true)
+                   .Where(c => c.GetType().IsGenericType &&
+                               c.GetType().GetGenericTypeDefinition() == typeof(WsProcessorAttribute<>))
+                   .ToArray();
 
-        var endpoints = endpointsTypes
-            .Select((endpointType) =>
-            {
-                var processorsAttrs = endpointType
-                    .GetCustomAttributes(inherit: true)
-                    .Where(c => c.GetType().IsGenericType &&
-                                c.GetType().GetGenericTypeDefinition() == typeof(WsProcessorAttribute<>));
-
-                var preProcessorsTypes = processorsAttrs
-                    .Where(c =>
-                    {
-                        var arg = c.GetType().GetGenericArguments()[0];
-
-                        return typeof(IWsPreProcessor).IsAssignableFrom(arg) ||
-                            arg.GetInterfaces().Any(c =>
-                                c.IsGenericType && c.GetGenericTypeDefinition() == typeof(IWsPreProcessor<>));
-                    })
-                    .Select(c => c.GetType().GetGenericArguments()[0])
-                    .ToArray();
-
-                var postProcessorsTypes = processorsAttrs
-                    .Where(c =>
-                    {
-                        var arg = c.GetType().GetGenericArguments()[0];
-
-                        return typeof(IWsPostProcessor).IsAssignableFrom(arg) ||
-                            arg.GetInterfaces().Any(c =>
-                                c.IsGenericType && (c.GetGenericTypeDefinition() == typeof(IWsPostProcessor<>) || c.GetGenericTypeDefinition() == typeof(IWsPostProcessor<,>)));
-                    })
-                    .Select(c => c.GetType().GetGenericArguments()[0])
-                    .ToArray();
-
-                foreach (var item in preProcessorsTypes)
-                    services.TryAddSingleton(item);
-
-                foreach (var item in postProcessorsTypes)
-                    services.TryAddSingleton(item);
-
-                Func<IServiceProvider, IEndpointInvoker>? invokerFactory = null;
-
-                var endpointBaseType = endpointType.GetBaseEndpointType();
-                if (endpointBaseType.IsGenericType)
+            var preProcessorsTypes = processorsAttrs
+                .Where(c =>
                 {
-                    var genericArgs = endpointBaseType.GetGenericArguments();
+                    var arg = c.GetType().GetGenericArguments()[0];
 
-                    if (genericArgs.Length == 2)
+                    return typeof(IWsPreProcessor).IsAssignableFrom(arg) ||
+                        arg.GetInterfaces().Any(c =>
+                            c.IsGenericType && c.GetGenericTypeDefinition() == typeof(IWsPreProcessor<>));
+                })
+                .Select(c => c.GetType().GetGenericArguments()[0])
+                .ToArray();
+
+            foreach (var preProc in preProcessorsTypes)
+                services.TryAddSingleton(preProc);
+
+            var postProcessorsTypes = processorsAttrs
+                .Where(c =>
+                {
+                    var arg = c.GetType().GetGenericArguments()[0];
+
+                    return typeof(IWsPostProcessor).IsAssignableFrom(arg) ||
+                        arg.GetInterfaces().Any(c =>
+                            c.IsGenericType && (c.GetGenericTypeDefinition() == typeof(IWsPostProcessor<>) || c.GetGenericTypeDefinition() == typeof(IWsPostProcessor<,>)));
+                })
+                .Select(c => c.GetType().GetGenericArguments()[0])
+                .ToArray();
+
+            foreach (var postProc in postProcessorsTypes)
+                services.TryAddSingleton(postProc);
+
+            Func<IServiceProvider, IEndpointInvoker>? invokerFactory = null;
+
+            var endpointBaseType = endpType.GetBaseEndpointType();
+            if (endpointBaseType.IsGenericType)
+            {
+                var genericArgs = endpointBaseType.GetGenericArguments();
+
+                if (genericArgs.Length == 2)
+                {
+                    if (genericArgs[1].IsGenericType && genericArgs[1].GetGenericTypeDefinition() == typeof(WsResult<>))
                     {
-                        if (genericArgs[1].IsGenericType && genericArgs[1].GetGenericTypeDefinition() == typeof(WsResult<>))
-                        {
-                            var resultArgs = genericArgs[1].GetGenericArguments();
+                        var resultArgs = genericArgs[1].GetGenericArguments();
 
-                            var invokerType = typeof(RequestTypedResponseEndpointInvoker<,,>)
-                                .MakeGenericType(genericArgs[0], resultArgs[0], resultArgs[1]);
-
-                            invokerFactory = (services) =>
-                            {
-                                var compileTypedPreProcessor = typeof(PreProcessorCompiler)
-                                    .GetMethod(nameof(PreProcessorCompiler.CompileTyped))!
-                                    .MakeGenericMethod(genericArgs[0]);
-                                var preProcessors = compileTypedPreProcessor.Invoke(null, [services, preProcessorsTypes]);
-
-                                var compileTypedPostProcessor = typeof(PostProcessoCompiler)
-                                    .GetMethod(nameof(PostProcessoCompiler.CompileTyped), 2, [typeof(IServiceProvider), typeof(IReadOnlyList<Type>)])!
-                                    .MakeGenericMethod(genericArgs[0], genericArgs[1]);
-                                var postProcessors = compileTypedPostProcessor.Invoke(null, [services, postProcessorsTypes]);
-
-                                return (IEndpointInvoker)Activator.CreateInstance(invokerType, preProcessors, postProcessors)!;
-                            };
-                        }
-                        else
-                        {
-                            var invokerType = typeof(RequestResponseEndpointInvoker<,,>).MakeGenericType(endpointType, genericArgs[0], genericArgs[1]);
-
-                            invokerFactory = (services) =>
-                            {
-                                var compileTypedPreProcessor = typeof(PreProcessorCompiler)
-                                    .GetMethod(nameof(PreProcessorCompiler.CompileTyped))!
-                                    .MakeGenericMethod(genericArgs[0]);
-                                var preProcessors = compileTypedPreProcessor.Invoke(null, [services, preProcessorsTypes]);
-
-                                var compileTypedPostProcessor = typeof(PostProcessoCompiler)
-                                    .GetMethod(nameof(PostProcessoCompiler.CompileTyped), 2, [typeof(IServiceProvider), typeof(IReadOnlyList<Type>)])!
-                                    .MakeGenericMethod(genericArgs[0], genericArgs[1]);
-                                var postProcessors = compileTypedPostProcessor.Invoke(null, [services, postProcessorsTypes]);
-
-                                return (IEndpointInvoker)Activator.CreateInstance(invokerType, preProcessors, postProcessors)!;
-                            };
-                        }
-                    }
-                    else if (genericArgs.Length == 1)
-                    {
-                        var invokerType = typeof(RequestEndpointInvoker<,>).MakeGenericType(endpointType, genericArgs[0]);
+                        var invokerType = typeof(RequestTypedResponseEndpointInvoker<,,>)
+                            .MakeGenericType(genericArgs[0], resultArgs[0], resultArgs[1]);
 
                         invokerFactory = (services) =>
                         {
@@ -266,46 +218,84 @@ public static class ServiceCollectionExtensions
                             var preProcessors = compileTypedPreProcessor.Invoke(null, [services, preProcessorsTypes]);
 
                             var compileTypedPostProcessor = typeof(PostProcessoCompiler)
-                               .GetMethod(nameof(PostProcessoCompiler.CompileTyped), 1, [typeof(IServiceProvider), typeof(IReadOnlyList<Type>)])!
-                               .MakeGenericMethod(genericArgs[0], genericArgs[1]);
+                                .GetMethod(nameof(PostProcessoCompiler.CompileTyped), 2, [typeof(IServiceProvider), typeof(IReadOnlyList<Type>)])!
+                                .MakeGenericMethod(genericArgs[0], genericArgs[1]);
+                            var postProcessors = compileTypedPostProcessor.Invoke(null, [services, postProcessorsTypes]);
+
+                            return (IEndpointInvoker)Activator.CreateInstance(invokerType, preProcessors, postProcessors)!;
+                        };
+                    }
+                    else
+                    {
+                        var invokerType = typeof(RequestResponseEndpointInvoker<,,>).MakeGenericType(endpType, genericArgs[0], genericArgs[1]);
+
+                        invokerFactory = (services) =>
+                        {
+                            var compileTypedPreProcessor = typeof(PreProcessorCompiler)
+                                .GetMethod(nameof(PreProcessorCompiler.CompileTyped))!
+                                .MakeGenericMethod(genericArgs[0]);
+                            var preProcessors = compileTypedPreProcessor.Invoke(null, [services, preProcessorsTypes]);
+
+                            var compileTypedPostProcessor = typeof(PostProcessoCompiler)
+                                .GetMethod(nameof(PostProcessoCompiler.CompileTyped), 2, [typeof(IServiceProvider), typeof(IReadOnlyList<Type>)])!
+                                .MakeGenericMethod(genericArgs[0], genericArgs[1]);
                             var postProcessors = compileTypedPostProcessor.Invoke(null, [services, postProcessorsTypes]);
 
                             return (IEndpointInvoker)Activator.CreateInstance(invokerType, preProcessors, postProcessors)!;
                         };
                     }
                 }
-                else
+                else if (genericArgs.Length == 1)
                 {
-                    var invokerType = typeof(EmptyEndpointInvoker<>).MakeGenericType(endpointType);
+                    var invokerType = typeof(RequestEndpointInvoker<,>).MakeGenericType(endpType, genericArgs[0]);
 
                     invokerFactory = (services) =>
                     {
-                        var preProcessors = PreProcessorCompiler.CompileUntyped(services, preProcessorsTypes);
-                        var postProcessors = PostProcessoCompiler.CompileUntyped(services, preProcessorsTypes);
+                        var compileTypedPreProcessor = typeof(PreProcessorCompiler)
+                            .GetMethod(nameof(PreProcessorCompiler.CompileTyped))!
+                            .MakeGenericMethod(genericArgs[0]);
+                        var preProcessors = compileTypedPreProcessor.Invoke(null, [services, preProcessorsTypes]);
+
+                        var compileTypedPostProcessor = typeof(PostProcessoCompiler)
+                           .GetMethod(nameof(PostProcessoCompiler.CompileTyped), 1, [typeof(IServiceProvider), typeof(IReadOnlyList<Type>)])!
+                           .MakeGenericMethod(genericArgs[0], genericArgs[1]);
+                        var postProcessors = compileTypedPostProcessor.Invoke(null, [services, postProcessorsTypes]);
+
                         return (IEndpointInvoker)Activator.CreateInstance(invokerType, preProcessors, postProcessors)!;
                     };
                 }
+            }
+            else
+            {
+                var invokerType = typeof(EmptyEndpointInvoker<>).MakeGenericType(endpType);
 
-                if (invokerFactory is null)
-                    throw new NullReferenceException($"Could not resolve Endpoint invoker based on type ${endpointType.Name}");
-
-                var endpointAttr = endpointType.GetCustomAttribute<WsEndpointAttribute>()!;
-                var authAttrs = endpointType.GetCustomAttributes<AuthorizeAttribute>();
-                return new WsEndpointInfo
+                invokerFactory = (services) =>
                 {
-                    Key = endpointAttr.Key,
-                    Scope = endpointAttr.Scope,
-                    Type = endpointType,
-                    Metadata = authAttrs?.Count() is > 0 ? new EndpointMetadataCollection(authAttrs) : [],
-                    InvokerFactory = invokerFactory
+                    var preProcessors = PreProcessorCompiler.CompileUntyped(services, preProcessorsTypes);
+                    var postProcessors = PostProcessoCompiler.CompileUntyped(services, preProcessorsTypes);
+                    return (IEndpointInvoker)Activator.CreateInstance(invokerType, preProcessors, postProcessors)!;
                 };
-            })
-            .ToArray();
+            }
 
-        foreach (var item in endpoints)
-            services.AddSingleton(item);
+            if (invokerFactory is null)
+                throw new NullReferenceException($"Could not resolve Endpoint invoker based on type ${endpType.Name}");
 
-        services.AddSingleton<ITrieResolver<WsEndpointInfo>>(new EndpointResolver([.. endpointsKeysBytes], [.. endpoints]));
+            var authAttrs = endpType.GetCustomAttributes<AuthorizeAttribute>();
+            var endpInfo = new WsEndpointInfo
+            {
+                Key = endpAttr.Key,
+                Scope = endpAttr.Scope,
+                Type = endpType,
+                Metadata = authAttrs?.Count() is > 0 ? new EndpointMetadataCollection(authAttrs) : [],
+                InvokerFactory = invokerFactory
+            };
+
+            services.AddSingleton(endpInfo);
+
+            endpointMap.Add((Encoding.UTF8.GetBytes(endpAttr.Key), endpInfo));
+        }
+
+        services.AddSingleton<ITrieResolver<WsEndpointInfo>>(new EndpointResolver(endpointMap));
         return services;
     }
 }
