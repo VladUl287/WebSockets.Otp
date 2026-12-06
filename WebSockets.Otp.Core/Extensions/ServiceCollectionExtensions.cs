@@ -203,6 +203,14 @@ public static class ServiceCollectionExtensions
 
                 if (genericArgs.Length == 2)
                 {
+                    var compileTypedPreProcessor = typeof(PreProcessorCompiler)
+                        .GetMethod(nameof(PreProcessorCompiler.CompileTyped))!
+                        .MakeGenericMethod(genericArgs[0]);
+
+                    var compileTypedPostProcessor = typeof(PostProcessoCompiler)
+                        .GetMethod(nameof(PostProcessoCompiler.CompileTyped), 2, [typeof(IServiceProvider), typeof(IReadOnlyList<Type>)])!
+                        .MakeGenericMethod(genericArgs[0], genericArgs[1]);
+
                     if (genericArgs[1].IsGenericType && genericArgs[1].GetGenericTypeDefinition() == typeof(WsResult<>))
                     {
                         var resultArgs = genericArgs[1].GetGenericArguments();
@@ -212,16 +220,9 @@ public static class ServiceCollectionExtensions
 
                         invokerFactory = (services) =>
                         {
-                            var compileTypedPreProcessor = typeof(PreProcessorCompiler)
-                                .GetMethod(nameof(PreProcessorCompiler.CompileTyped))!
-                                .MakeGenericMethod(genericArgs[0]);
+    
                             var preProcessors = compileTypedPreProcessor.Invoke(null, [services, preProcessorsTypes]);
-
-                            var compileTypedPostProcessor = typeof(PostProcessoCompiler)
-                                .GetMethod(nameof(PostProcessoCompiler.CompileTyped), 2, [typeof(IServiceProvider), typeof(IReadOnlyList<Type>)])!
-                                .MakeGenericMethod(genericArgs[0], genericArgs[1]);
                             var postProcessors = compileTypedPostProcessor.Invoke(null, [services, postProcessorsTypes]);
-
                             return (IEndpointInvoker)Activator.CreateInstance(invokerType, preProcessors, postProcessors)!;
                         };
                     }
@@ -231,16 +232,8 @@ public static class ServiceCollectionExtensions
 
                         invokerFactory = (services) =>
                         {
-                            var compileTypedPreProcessor = typeof(PreProcessorCompiler)
-                                .GetMethod(nameof(PreProcessorCompiler.CompileTyped))!
-                                .MakeGenericMethod(genericArgs[0]);
                             var preProcessors = compileTypedPreProcessor.Invoke(null, [services, preProcessorsTypes]);
-
-                            var compileTypedPostProcessor = typeof(PostProcessoCompiler)
-                                .GetMethod(nameof(PostProcessoCompiler.CompileTyped), 2, [typeof(IServiceProvider), typeof(IReadOnlyList<Type>)])!
-                                .MakeGenericMethod(genericArgs[0], genericArgs[1]);
                             var postProcessors = compileTypedPostProcessor.Invoke(null, [services, postProcessorsTypes]);
-
                             return (IEndpointInvoker)Activator.CreateInstance(invokerType, preProcessors, postProcessors)!;
                         };
                     }
@@ -249,18 +242,18 @@ public static class ServiceCollectionExtensions
                 {
                     var invokerType = typeof(RequestEndpointInvoker<,>).MakeGenericType(endpType, genericArgs[0]);
 
+                    var compileTypedPreProcessor = typeof(PreProcessorCompiler)
+                        .GetMethod(nameof(PreProcessorCompiler.CompileTyped))!
+                        .MakeGenericMethod(genericArgs[0]);
+
+                    var compileTypedPostProcessor = typeof(PostProcessoCompiler)
+                       .GetMethod(nameof(PostProcessoCompiler.CompileTyped), 1, [typeof(IServiceProvider), typeof(IReadOnlyList<Type>)])!
+                       .MakeGenericMethod(genericArgs[0], genericArgs[1]);
+
                     invokerFactory = (services) =>
                     {
-                        var compileTypedPreProcessor = typeof(PreProcessorCompiler)
-                            .GetMethod(nameof(PreProcessorCompiler.CompileTyped))!
-                            .MakeGenericMethod(genericArgs[0]);
                         var preProcessors = compileTypedPreProcessor.Invoke(null, [services, preProcessorsTypes]);
-
-                        var compileTypedPostProcessor = typeof(PostProcessoCompiler)
-                           .GetMethod(nameof(PostProcessoCompiler.CompileTyped), 1, [typeof(IServiceProvider), typeof(IReadOnlyList<Type>)])!
-                           .MakeGenericMethod(genericArgs[0], genericArgs[1]);
                         var postProcessors = compileTypedPostProcessor.Invoke(null, [services, postProcessorsTypes]);
-
                         return (IEndpointInvoker)Activator.CreateInstance(invokerType, preProcessors, postProcessors)!;
                     };
                 }
@@ -278,7 +271,7 @@ public static class ServiceCollectionExtensions
             }
 
             if (invokerFactory is null)
-                throw new NullReferenceException($"Could not resolve Endpoint invoker based on type ${endpType.Name}");
+                throw new NullReferenceException($"Could not resolve Endpoint invoker factory based on type ${endpType.Name}");
 
             var authAttrs = endpType.GetCustomAttributes<AuthorizeAttribute>();
             var endpInfo = new WsEndpointInfo
