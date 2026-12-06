@@ -18,7 +18,7 @@ public sealed class ParallelMessageProcessor(IMessageDispatcher dispatcher, IMes
             CancellationToken = token
         };
 
-        var messages = enumerator.EnumerateAsync(context.Socket, options, token);
+        var messages = enumerator.EnumerateAsync(context.Connection.Socket, options, token);
 
         await Parallel.ForEachAsync(messages, parallelOptions, async (buffer, token) =>
         {
