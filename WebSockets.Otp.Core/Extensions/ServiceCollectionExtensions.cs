@@ -1,6 +1,7 @@
 ﻿using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.ObjectPool;
 using System.Reflection;
 using System.Text;
@@ -167,9 +168,6 @@ public static class ServiceCollectionExtensions
         var endpoints = endpointsTypes
             .Select((endpointType) =>
             {
-                var endpointAttr = endpointType.GetCustomAttribute<WsEndpointAttribute>();
-                var authAttrs = endpointType.GetCustomAttributes<AuthorizeAttribute>();
-
                 var processorsAttrs = endpointType
                     .GetCustomAttributes(inherit: true)
                     .Where(c => c.GetType().IsGenericType &&
@@ -199,6 +197,12 @@ public static class ServiceCollectionExtensions
                     .Select(c => c.GetType().GetGenericArguments()[0])
                     .ToArray();
 
+                foreach (var item in preProcessorsTypes)
+                    services.TryAddSingleton(item);
+
+                foreach (var item in postProcessorsTypes)
+                    services.TryAddSingleton(item);
+
                 Func<IServiceProvider, IEndpointInvoker>? invokerFactory = null;
 
                 var endpointBaseType = endpointType.GetBaseEndpointType();
@@ -212,41 +216,56 @@ public static class ServiceCollectionExtensions
 
                         invokerFactory = (services) =>
                         {
-                            var compileType = typeof(PreProcessorCompiler)
+                            var compileTypedPreProcessor = typeof(PreProcessorCompiler)
                                 .GetMethod(nameof(PreProcessorCompiler.CompileTyped))!
                                 .MakeGenericMethod(genericArgs[0]);
+                            var preProcessors = compileTypedPreProcessor.Invoke(null, [services, preProcessorsTypes]);
 
-                            var preProcessors = compileType.Invoke(null, [services, preProcessorsTypes]);
-                            return (IEndpointInvoker)Activator.CreateInstance(invokerType, preProcessors, new object[0])!;
+                            var compileTypedPostProcessor = typeof(PostProcessoCompiler)
+                                .GetMethod(nameof(PostProcessoCompiler.CompileTyped), 2, [typeof(IServiceProvider), typeof(IReadOnlyList<Type>)])!
+                                .MakeGenericMethod(genericArgs[0], genericArgs[1]);
+                            var postProcessors = compileTypedPostProcessor.Invoke(null, [services, postProcessorsTypes]);
+
+                            return (IEndpointInvoker)Activator.CreateInstance(invokerType, preProcessors, postProcessors)!;
                         };
                     }
                     else if (genericArgs.Length == 1)
                     {
                         var invokerType = typeof(RequestEndpointInvoker<,>).MakeGenericType(endpointType, genericArgs[0]);
+
                         invokerFactory = (services) =>
                         {
-                            var compileType = typeof(PreProcessorCompiler)
+                            var compileTypedPreProcessor = typeof(PreProcessorCompiler)
                                 .GetMethod(nameof(PreProcessorCompiler.CompileTyped))!
                                 .MakeGenericMethod(genericArgs[0]);
+                            var preProcessors = compileTypedPreProcessor.Invoke(null, [services, preProcessorsTypes]);
 
-                            var preProcessors = compileType.Invoke(null, [services, preProcessorsTypes]);
-                            return (IEndpointInvoker)Activator.CreateInstance(invokerType, preProcessors, new object[0])!;
+                            var compileTypedPostProcessor = typeof(PostProcessoCompiler)
+                               .GetMethod(nameof(PostProcessoCompiler.CompileTyped), 1, [typeof(IServiceProvider), typeof(IReadOnlyList<Type>)])!
+                               .MakeGenericMethod(genericArgs[0], genericArgs[1]);
+                            var postProcessors = compileTypedPostProcessor.Invoke(null, [services, postProcessorsTypes]);
+
+                            return (IEndpointInvoker)Activator.CreateInstance(invokerType, preProcessors, postProcessors)!;
                         };
                     }
                 }
                 else
                 {
                     var invokerType = typeof(EmptyEndpointInvoker<>).MakeGenericType(endpointType);
+
                     invokerFactory = (services) =>
                     {
                         var preProcessors = PreProcessorCompiler.CompileUntyped(services, preProcessorsTypes);
-                        return (IEndpointInvoker)Activator.CreateInstance(invokerType, preProcessors, new object[0])!;
+                        var postProcessors = PostProcessoCompiler.CompileUntyped(services, preProcessorsTypes);
+                        return (IEndpointInvoker)Activator.CreateInstance(invokerType, preProcessors, postProcessors)!;
                     };
                 }
 
                 if (invokerFactory is null)
                     throw new NullReferenceException($"Could not resolve Endpoint invoker based on type ${endpointType.Name}");
 
+                var endpointAttr = endpointType.GetCustomAttribute<WsEndpointAttribute>()!;
+                var authAttrs = endpointType.GetCustomAttributes<AuthorizeAttribute>();
                 return new WsEndpointInfo
                 {
                     Key = endpointAttr.Key,
@@ -255,9 +274,12 @@ public static class ServiceCollectionExtensions
                     Metadata = authAttrs?.Count() is > 0 ? new EndpointMetadataCollection(authAttrs) : [],
                     InvokerFactory = invokerFactory
                 };
-            });
+            })
+            .ToArray();
 
-        services.AddSingleton(endpoints);
+        foreach (var item in endpoints)
+            services.AddSingleton(item);
+
         services.AddSingleton<ITrieResolver<WsEndpointInfo>>(new EndpointResolver([.. endpointsKeysBytes], [.. endpoints]));
         return services;
     }
