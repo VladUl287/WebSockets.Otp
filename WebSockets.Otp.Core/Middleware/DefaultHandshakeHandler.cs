@@ -22,7 +22,7 @@ public sealed class DefaultHandshakeHandler(ISerializerStore store, IMessageEnum
         WebSocket socket, WsOptions options, CancellationToken token)
     {
         var messages = enumerator.EnumerateAsync(socket, options, token);
-        var handshakeBuffer = await messages.FirstOrDefaultAsync(token);
+        var handshakeBuffer = await AsyncEnumerableExtensions.FirstOrDefaultAsync(messages, token);
 
         if (handshakeBuffer is null)
             return new Error<string>("Handshake failed: no initial message received.");
