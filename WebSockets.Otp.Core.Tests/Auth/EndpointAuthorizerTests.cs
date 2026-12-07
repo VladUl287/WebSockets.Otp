@@ -53,9 +53,9 @@ public sealed class EndpointAuthorizerTests : IClassFixture<EndpointAuthorizerFi
         {
             Type = typeof(object),
             Key = "",
-            Invoker = null,
             Metadata = new EndpointMetadataCollection(metadata),
             Scope = ServiceLifetime.Scoped,
+            InvokerFactory = null
         };
     }
 
@@ -98,7 +98,7 @@ public sealed class EndpointAuthorizerTests : IClassFixture<EndpointAuthorizerFi
         var result = await _sut.AuthorizeAsync(_fixture.Services, ctx, endpoint);
 
         Assert.False(result.IsSuccess);
-        Assert.Equal("Authorization failed. Reason=DenyAnonymousAuthorizationRequirement: Requires an authenticated user.", result.Error.Value);
+        Assert.Equal("Authorization failed. Reason=DenyAnonymousAuthorizationRequirement: Requires an authenticated user.", result.Error);
     }
 
     [Fact]
@@ -177,7 +177,7 @@ public sealed class EndpointAuthorizerTests : IClassFixture<EndpointAuthorizerFi
         var result = await _sut.AuthorizeAsync(_fixture.Services, ctx, endpoint);
 
         Assert.False(result.IsSuccess);
-        Assert.NotEmpty(result.Error.Value);
+        Assert.NotEmpty(result.Error);
     }
 
     [Fact]
@@ -212,7 +212,7 @@ public sealed class EndpointAuthorizerTests : IClassFixture<EndpointAuthorizerFi
         var result = await _sut.AuthorizeAsync(_fixture.Services, ctx, endpoint);
 
         Assert.False(result.IsSuccess);
-        Assert.NotEmpty(result.Error.Value);
+        Assert.NotEmpty(result.Error);
     }
 
     [Fact]
@@ -282,7 +282,7 @@ public sealed class EndpointAuthorizerTests : IClassFixture<EndpointAuthorizerFi
         var result = await _sut.AuthorizeAsync(_fixture.Services, ctx, endpoint);
 
         Assert.False(result.IsSuccess);
-        Assert.NotNull(result.Error.Value);
+        Assert.NotNull(result.Error);
     }
 
     [Fact]
@@ -295,6 +295,6 @@ public sealed class EndpointAuthorizerTests : IClassFixture<EndpointAuthorizerFi
         var result = await _sut.AuthorizeAsync(_fixture.Services, ctx, endpoint);
 
         Assert.False(result.IsSuccess);
-        Assert.NotEmpty(result.Error.Value);
+        Assert.NotEmpty(result.Error);
     }
 }

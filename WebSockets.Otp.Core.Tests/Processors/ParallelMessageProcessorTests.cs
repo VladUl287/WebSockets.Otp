@@ -2,8 +2,8 @@
 using Moq;
 using System.Collections.Concurrent;
 using System.Net.WebSockets;
-using WebSockets.Otp.Abstractions.Contracts;
 using WebSockets.Otp.Abstractions.Endpoints;
+using WebSockets.Otp.Abstractions.Middleware;
 using WebSockets.Otp.Abstractions.Options;
 using WebSockets.Otp.Abstractions.Serializers;
 using WebSockets.Otp.Abstractions.Transport;
@@ -50,7 +50,7 @@ public class ParallelMessageProcessorTests
         var mockBuffer = new Mock<IMessageBuffer>();
         var token = CancellationToken.None;
 
-        _mockGlobalContext.Setup(x => x.Socket).Returns(mockSocket.Object);
+        _mockGlobalContext.Setup(x => x.Connection.Socket).Returns(mockSocket.Object);
         _mockEnumerator.Setup(x => x.EnumerateAsync(
                 mockSocket.Object,
                 _options,
@@ -76,7 +76,7 @@ public class ParallelMessageProcessorTests
         var mockBuffer2 = new Mock<IMessageBuffer>();
         var token = CancellationToken.None;
 
-        _mockGlobalContext.Setup(x => x.Socket).Returns(mockSocket.Object);
+        _mockGlobalContext.Setup(x => x.Connection.Socket).Returns(mockSocket.Object);
         _mockEnumerator.Setup(x => x.EnumerateAsync(
                 mockSocket.Object,
                 _options,
@@ -107,7 +107,7 @@ public class ParallelMessageProcessorTests
         var mockBuffer = new Mock<IMessageBuffer>();
         var token = CancellationToken.None;
 
-        _mockGlobalContext.Setup(x => x.Socket).Returns(mockSocket.Object);
+        _mockGlobalContext.Setup(x => x.Connection.Socket).Returns(mockSocket.Object);
         _mockEnumerator.Setup(x => x.EnumerateAsync(mockSocket.Object, _options, token))
             .Returns(new List<IMessageBuffer> { mockBuffer.Object }.ToAsyncEnumerable());
 
@@ -125,7 +125,7 @@ public class ParallelMessageProcessorTests
         var mockSocket = new Mock<WebSocket>();
         var token = CancellationToken.None;
 
-        _mockGlobalContext.Setup(x => x.Socket).Returns(mockSocket.Object);
+        _mockGlobalContext.Setup(x => x.Connection.Socket).Returns(mockSocket.Object);
         _mockEnumerator.Setup(x => x.EnumerateAsync(
                 mockSocket.Object,
                 _options,
@@ -165,7 +165,7 @@ public class ParallelMessageProcessorTests
         var concurrentCalls = 0;
         var maxConcurrentCalls = 0;
 
-        _mockGlobalContext.Setup(x => x.Socket).Returns(mockSocket.Object);
+        _mockGlobalContext.Setup(x => x.Connection.Socket).Returns(mockSocket.Object);
         _mockEnumerator.Setup(x => x.EnumerateAsync(
                 mockSocket.Object,
                 options,
@@ -208,7 +208,7 @@ public class ParallelMessageProcessorTests
         var token = CancellationToken.None;
         var expectedException = new InvalidOperationException("Test exception");
 
-        _mockGlobalContext.Setup(x => x.Socket).Returns(mockSocket.Object);
+        _mockGlobalContext.Setup(x => x.Connection.Socket).Returns(mockSocket.Object);
         _mockEnumerator.Setup(x => x.EnumerateAsync(
                 mockSocket.Object,
                 _options,
@@ -239,7 +239,7 @@ public class ParallelMessageProcessorTests
         var mockTaskScheduler = new Mock<TaskScheduler>();
 
         _mockGlobalContext
-            .Setup(x => x.Socket)
+            .Setup(x => x.Connection.Socket)
             .Returns(mockSocket.Object);
         _mockEnumerator.Setup(x => x.EnumerateAsync(
                 mockSocket.Object,
@@ -270,7 +270,7 @@ public class ParallelMessageProcessorTests
             processingTasks.Add(new TaskCompletionSource<bool>());
         }
 
-        _mockGlobalContext.Setup(x => x.Socket).Returns(mockSocket.Object);
+        _mockGlobalContext.Setup(x => x.Connection.Socket).Returns(mockSocket.Object);
         _mockEnumerator.Setup(x => x.EnumerateAsync(
                 mockSocket.Object,
                 _options,

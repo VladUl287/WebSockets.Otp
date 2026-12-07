@@ -95,7 +95,7 @@ public class DefaultMessageDispatcherTests
                 .Returns(Substitute.For<IEndpointContext>());
 
             Dispatcher = new DefaultMessageDispatcher(
-                scopeFactory, ContextFactory, Resolver, Manager,
+                scopeFactory, ContextFactory, Resolver, Manager, Authorizer,
                 NullLogger<DefaultMessageDispatcher>.Instance);
         }
 

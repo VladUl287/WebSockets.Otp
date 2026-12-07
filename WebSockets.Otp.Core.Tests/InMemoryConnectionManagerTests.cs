@@ -4,6 +4,7 @@ using System.Buffers;
 using System.Net.WebSockets;
 using WebSockets.Otp.Abstractions.Connection;
 using WebSockets.Otp.Abstractions.Serializers;
+using WebSockets.Otp.Abstractions.Utils;
 
 namespace WebSockets.Otp.Core.Tests;
 
@@ -182,7 +183,7 @@ public sealed class InMemoryConnectionManagerTests
         await mgr.TryAdd(c1.Object, CancellationToken.None);
         await mgr.TryAdd(c2.Object, CancellationToken.None);
 
-        await mgr.Send(NewMessage(), CancellationToken.None);
+        await mgr.Send(WsTarget.Broadcast(), NewMessage(), CancellationToken.None);
 
         Assert.Single(c1.Sent);
         Assert.Single(c2.Sent);
@@ -199,7 +200,7 @@ public sealed class InMemoryConnectionManagerTests
         await mgr.TryAdd(NewConnection("c2", s.Object).Object, CancellationToken.None);
         await mgr.TryAdd(NewConnection("c3", s.Object).Object, CancellationToken.None);
 
-        await mgr.Send(NewMessage(), CancellationToken.None);
+        await mgr.Send(WsTarget.Broadcast(), NewMessage(), CancellationToken.None);
 
         s.Verify(x => x.SerializeMessage(
             It.IsAny<WsMessage>(), It.IsAny<IBufferWriter<byte>>()),
@@ -214,7 +215,7 @@ public sealed class InMemoryConnectionManagerTests
         var c = NewConnection("c1", s.Object);
         await mgr.TryAdd(c.Object, CancellationToken.None);
 
-        await mgr.Send(NewMessage(), CancellationToken.None);
+        await mgr.Send(WsTarget.Broadcast(), NewMessage(), CancellationToken.None);
 
         c.Socket.Verify(x => x.SendAsync(
             It.IsAny<ReadOnlyMemory<byte>>(),
@@ -231,7 +232,7 @@ public sealed class InMemoryConnectionManagerTests
         var s = NewSerializer();
         await mgr.TryAdd(NewConnection("c1", s.Object).Object, CancellationToken.None);
 
-        await mgr.Send(NewMessage(), CancellationToken.None);
+        await mgr.Send(WsTarget.Broadcast(), NewMessage(), CancellationToken.None);
 
         pool.Verify(p => p.Return(It.IsAny<ArrayBufferWriter<byte>>()), Times.Once);
     }
@@ -257,7 +258,7 @@ public sealed class InMemoryConnectionManagerTests
         await mgr.TryAdd(conn.Object, CancellationToken.None);
 
         await Assert.ThrowsAnyAsync<Exception>(
-            async () => await mgr.Send(NewMessage(), CancellationToken.None));
+            async () => await mgr.Send(WsTarget.Broadcast(), NewMessage(), CancellationToken.None));
 
         pool.Verify(p => p.Return(It.IsAny<ArrayBufferWriter<byte>>()), Times.Once);
     }
@@ -272,7 +273,7 @@ public sealed class InMemoryConnectionManagerTests
             .ToList();
         foreach (var c in conns) await mgr.TryAdd(c.Object, CancellationToken.None);
 
-        await mgr.Send(NewMessage(), CancellationToken.None);
+        await mgr.Send(WsTarget.Broadcast(), NewMessage(), CancellationToken.None);
 
         Assert.All(conns, c => Assert.Single(c.Sent));
     }
@@ -287,7 +288,7 @@ public sealed class InMemoryConnectionManagerTests
         await mgr.TryAdd(c1.Object, CancellationToken.None);
         await mgr.TryAdd(c2.Object, CancellationToken.None);
 
-        await mgr.Send("c1", NewMessage(), CancellationToken.None);
+        await mgr.Send(WsTarget.ToConnection("c1"), NewMessage(), CancellationToken.None);
 
         Assert.Single(c1.Sent);
         Assert.Empty(c2.Sent);
@@ -299,7 +300,7 @@ public sealed class InMemoryConnectionManagerTests
         var (mgr, _) = NewManager();
 
         await Assert.ThrowsAsync<ArgumentException>(
-            async () => await mgr.Send("missing", NewMessage(), CancellationToken.None));
+            async () => await mgr.Send(WsTarget.ToConnection("missing"), NewMessage(), CancellationToken.None));
     }
 
     [Fact]
@@ -314,7 +315,7 @@ public sealed class InMemoryConnectionManagerTests
         await mgr.TryAdd(c2.Object, CancellationToken.None);
         await mgr.TryAdd(c3.Object, CancellationToken.None);
 
-        await mgr.Send(["c1", "c3"], NewMessage(), CancellationToken.None);
+        await mgr.Send(WsTarget.ToMany(connections: ["c1", "c3"]), NewMessage(), CancellationToken.None);
 
         Assert.Single(c1.Sent);
         Assert.Empty(c2.Sent);
@@ -329,7 +330,7 @@ public sealed class InMemoryConnectionManagerTests
         var c1 = NewConnection("c1", s.Object);
         await mgr.TryAdd(c1.Object, CancellationToken.None);
 
-        await mgr.Send(["c1", "c1", "c1"], NewMessage(), CancellationToken.None);
+        await mgr.Send(WsTarget.ToMany(connections: ["c1", "c1", "c1"]), NewMessage(), CancellationToken.None);
 
         Assert.Single(c1.Sent);
     }
@@ -342,7 +343,7 @@ public sealed class InMemoryConnectionManagerTests
         var c1 = NewConnection("c1", s.Object);
         await mgr.TryAdd(c1.Object, CancellationToken.None);
 
-        await mgr.Send(["c1", "missing"], NewMessage(), CancellationToken.None);
+        await mgr.Send(WsTarget.ToMany(connections: ["c1", "missing"]), NewMessage(), CancellationToken.None);
 
         Assert.Single(c1.Sent);
     }
@@ -361,7 +362,7 @@ public sealed class InMemoryConnectionManagerTests
         await mgr.AddToGroup("g1", "c1", CancellationToken.None);
         await mgr.AddToGroup("g1", "c2", CancellationToken.None);
 
-        await mgr.SendToGroup("g1", NewMessage(), CancellationToken.None);
+        await mgr.Send(WsTarget.ToGroup("g1"), NewMessage(), CancellationToken.None);
 
         Assert.Single(c1.Sent);
         Assert.Single(c2.Sent);
@@ -374,7 +375,7 @@ public sealed class InMemoryConnectionManagerTests
         var (mgr, _) = NewManager();
 
         await Assert.ThrowsAsync<KeyNotFoundException>(
-            async () => await mgr.SendToGroup("nope", NewMessage(), CancellationToken.None));
+            async () => await mgr.Send(WsTarget.ToGroup("nope"), NewMessage(), CancellationToken.None));
     }
 
     [Fact]
@@ -392,7 +393,7 @@ public sealed class InMemoryConnectionManagerTests
         await mgr.AddToGroup("g2", "c2", CancellationToken.None);
         await mgr.AddToGroup("g2", "c3", CancellationToken.None);
 
-        await mgr.SendToGroup(["g1", "g2"], NewMessage(), CancellationToken.None);
+        await mgr.Send(WsTarget.ToMany(groups: ["g1", "g2"]), NewMessage(), CancellationToken.None);
 
         Assert.Single(c1.Sent);
         Assert.Single(c2.Sent);
@@ -409,7 +410,7 @@ public sealed class InMemoryConnectionManagerTests
         await mgr.TryAdd(c1.Object, CancellationToken.None);
         await mgr.AddToGroup("g1", "c1", CancellationToken.None);
 
-        await mgr.SendToGroup(["g1", "missing"], NewMessage(), CancellationToken.None);
+        await mgr.Send(WsTarget.ToMany(groups: ["g1", "missing"]), NewMessage(), CancellationToken.None);
 
         Assert.Single(c1.Sent);
     }
@@ -419,7 +420,7 @@ public sealed class InMemoryConnectionManagerTests
     {
         var (mgr, _) = NewManager();
 
-        await mgr.SendToGroup(["nope"], NewMessage(), CancellationToken.None);
+        await mgr.Send(WsTarget.ToMany(groups: ["nope"]), NewMessage(), CancellationToken.None);
     }
 
     [Fact]
@@ -432,7 +433,7 @@ public sealed class InMemoryConnectionManagerTests
         await mgr.AddToGroup("g1", "c1", CancellationToken.None);
         await mgr.AddToGroup("g2", "c1", CancellationToken.None);
 
-        await mgr.SendToGroup(["g1", "g2"], NewMessage(), CancellationToken.None);
+        await mgr.Send(WsTarget.ToMany(groups: ["g1", "g2"]), NewMessage(), CancellationToken.None);
 
         Assert.Equal(2, c1.Sent.Count);
     }
@@ -458,7 +459,7 @@ public sealed class InMemoryConnectionManagerTests
         await mgr.TryAdd(conn.Object, CancellationToken.None);
 
         await Assert.ThrowsAnyAsync<Exception>(
-            async () => await mgr.Send("c1", NewMessage(), CancellationToken.None));
+            async () => await mgr.Send(WsTarget.ToConnection("c1"), NewMessage(), CancellationToken.None));
 
         pool.Verify(p => p.Return(It.IsAny<ArrayBufferWriter<byte>>()), Times.Once);
     }

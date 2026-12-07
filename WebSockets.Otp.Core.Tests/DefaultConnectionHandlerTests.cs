@@ -56,7 +56,7 @@ public sealed class DefaultConnectionHandlerTests
             .ReturnsAsync(socket.Object);
 
         var context = new DefaultHttpContext();
-        context.Features.Set<IHttpWebSocketFeature>(feature.Object);
+        context.Features.Set(feature.Object);
         context.RequestAborted = token;
         return (context, socket);
     }
