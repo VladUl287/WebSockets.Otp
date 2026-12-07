@@ -67,9 +67,8 @@ public sealed class InMemoryConnectionManager(ObjectPool<ArrayBufferWriter<byte>
         }
 
         var grouped = _store.Values
-            .Where(c => requested.Contains(c.Id))
+            .Where(c => target.IsBroadcast || requested.Contains(c.Id))
             .GroupBy(c => c.Serializer);
-
 
         var options = new ParallelOptions
         {
