@@ -374,7 +374,7 @@ public sealed class InMemoryConnectionManagerTests
     {
         var (mgr, _) = NewManager();
 
-        await Assert.ThrowsAsync<KeyNotFoundException>(
+        await Assert.ThrowsAsync<ArgumentException>(
             async () => await mgr.Send(WsTarget.ToGroup("nope"), NewMessage(), CancellationToken.None));
     }
 
@@ -435,7 +435,7 @@ public sealed class InMemoryConnectionManagerTests
 
         await mgr.Send(WsTarget.ToMany(groups: ["g1", "g2"]), NewMessage(), CancellationToken.None);
 
-        Assert.Equal(2, c1.Sent.Count);
+        Assert.Single(c1.Sent);
     }
 
     [Fact]
