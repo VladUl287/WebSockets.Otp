@@ -22,7 +22,7 @@ public sealed class RedisConnectionManager : IWsConnectionManager, IAsyncDisposa
             .WithResolver(ContractlessStandardResolver.Instance)
             .WithSecurity(MessagePackSecurity.UntrustedData);
 
-    private static readonly MessagePackSerializerOptions PayloadOptions = 
+    private static readonly MessagePackSerializerOptions PayloadOptions =
         MessagePackSerializer.Typeless.DefaultOptions
             .WithSecurity(MessagePackSecurity.UntrustedData);
 
@@ -32,7 +32,6 @@ public sealed class RedisConnectionManager : IWsConnectionManager, IAsyncDisposa
         [property: Key(1)] byte[] Data,
         [property: Key(2)] string[] Targets);
 
-    private readonly IConnectionMultiplexer _redis;
     private readonly IDatabase _db;
     private readonly ISubscriber _sub;
     private readonly RedisChannel _directRedisChannel;
@@ -43,7 +42,8 @@ public sealed class RedisConnectionManager : IWsConnectionManager, IAsyncDisposa
 
     public RedisConnectionManager(IConnectionMultiplexer redis)
     {
-        _redis = redis ?? throw new ArgumentNullException(nameof(redis));
+        ArgumentNullException.ThrowIfNull(redis);
+
         _db = redis.GetDatabase();
         _sub = redis.GetSubscriber();
 
@@ -139,59 +139,107 @@ public sealed class RedisConnectionManager : IWsConnectionManager, IAsyncDisposa
             members.TryRemove(connectionId, out _);
 
             if (members.IsEmpty)
-            {
                 _localGroups.TryRemove(group, out _);
-            }
         }
 
         return ok;
     }
 
-    public ValueTask Send(WsMessage data, CancellationToken token) =>
-        BroadcastAsync(data, token);
-
-    public ValueTask Send(string connectionId, WsMessage data, CancellationToken token)
+    public async ValueTask Send(WsTarget target, WsMessage envelope, CancellationToken ct = default)
     {
-        if (string.IsNullOrEmpty(connectionId))
-            return ValueTask.CompletedTask;
+        if (target.IsEmpty || envelope is null) return;
 
-        return PublishAsync("direct", data, [connectionId]);
-    }
+        if (target.Exclude.Count == 0)
+        {
+            if (target.IsBroadcast)
+            {
+                var ids = await _db.SetMembersAsync(ConnectionsSetKey);
+                if (ids.Length == 0) return;
 
-    public ValueTask Send(IEnumerable<string> connections, WsMessage data, CancellationToken token)
-    {
-        var targets = connections?.Where(c => !string.IsNullOrEmpty(c)).Distinct().ToArray() ?? [];
-        if (targets.Length == 0)
-            return ValueTask.CompletedTask;
+                var arr = new string[ids.Length];
+                for (int i = 0; i < ids.Length; i++) arr[i] = (string)ids[i]!;
+                await PublishAsync("direct", envelope, arr);
+                return;
+            }
 
-        return PublishAsync("direct", data, targets);
-    }
+            if (target.IsSingleConnection)
+            {
+                await PublishAsync("direct", envelope, [target.Connection]);
+                return;
+            }
 
-    public ValueTask SendToGroup(string group, WsMessage data, CancellationToken token)
-    {
-        if (string.IsNullOrEmpty(group))
-            return ValueTask.CompletedTask;
+            if (target.IsSingleGroup)
+            {
+                await PublishAsync("group", envelope, [target.Group]);
+                return;
+            }
 
-        return PublishAsync("group", data, [group]);
-    }
+            if (target.Groups.Count == 0 && target.Connections.Count > 0)
+            {
+                var arr = target.Connections
+                    .Where(c => !string.IsNullOrEmpty(c))
+                    .Distinct(StringComparer.Ordinal)
+                    .ToArray();
 
-    public ValueTask SendToGroup(IEnumerable<string> groups, WsMessage data, CancellationToken token)
-    {
-        var targets = groups?.Where(g => !string.IsNullOrEmpty(g)).Distinct().ToArray() ?? [];
-        if (targets.Length == 0)
-            return ValueTask.CompletedTask;
+                if (arr.Length > 0) await PublishAsync("direct", envelope, arr);
+                return;
+            }
 
-        return PublishAsync("group", data, targets);
-    }
+            if (target.Connections.Count == 0 && target.Groups.Count > 0)
+            {
+                var arr = target.Groups
+                    .Where(g => !string.IsNullOrEmpty(g))
+                    .Distinct(StringComparer.Ordinal)
+                    .ToArray();
 
-    private async ValueTask BroadcastAsync(WsMessage data, CancellationToken token)
-    {
-        var ids = await _db.SetMembersAsync(ConnectionsSetKey);
-        if (ids.Length == 0) return;
+                if (arr.Length > 0) await PublishAsync("group", envelope, arr);
+                return;
+            }
+        }
 
-        var targets = new string[ids.Length];
-        for (int i = 0; i < ids.Length; i++) targets[i] = ids[i]!;
-        await PublishAsync("direct", data, targets);
+        var requestedIds = new HashSet<string>(StringComparer.Ordinal);
+
+        if (target.IsBroadcast)
+        {
+            var all = await _db.SetMembersAsync(ConnectionsSetKey);
+            foreach (var id in all)
+                if (!id.IsNull) requestedIds.Add((string)id!);
+        }
+        else if (target.IsSingleConnection)
+        {
+            requestedIds.Add(target.Connection);
+        }
+        else if (target.IsSingleGroup)
+        {
+            var members = await _db.SetMembersAsync(GroupSetPrefix + target.Group);
+            foreach (var m in members)
+                if (!m.IsNull) requestedIds.Add((string)m!);
+        }
+        else
+        {
+            foreach (var c in target.Connections)
+                if (!string.IsNullOrEmpty(c)) requestedIds.Add(c);
+
+            var lookups = target.Groups
+                .Where(g => !string.IsNullOrEmpty(g))
+                .Select(g => _db.SetMembersAsync(GroupSetPrefix + g))
+                .ToArray();
+
+            if (lookups.Length > 0)
+            {
+                var results = await Task.WhenAll(lookups);
+                foreach (var members in results)
+                    foreach (var m in members)
+                        if (!m.IsNull) requestedIds.Add((string)m!);
+            }
+        }
+
+        foreach (var ex in target.Exclude)
+            if (!string.IsNullOrEmpty(ex)) requestedIds.Remove(ex);
+
+        if (requestedIds.Count == 0) return;
+
+        await PublishAsync("direct", envelope, [.. requestedIds]);
     }
 
     private async ValueTask PublishAsync(string kind, WsMessage data, string[] targets)
@@ -208,23 +256,16 @@ public sealed class RedisConnectionManager : IWsConnectionManager, IAsyncDisposa
     private async Task OnPubSubMessageAsync(RedisValue message, string expectedKind)
     {
         if (message.IsNullOrEmpty) return;
-
         if ((byte[]?)message is not { } payload) return;
 
         Envelope? env;
-        try
-        {
-            env = MessagePackSerializer.Deserialize<Envelope>(payload, EnvelopeOptions);
-        }
+        try { env = MessagePackSerializer.Deserialize<Envelope>(payload, EnvelopeOptions); }
         catch (MessagePackSerializationException) { return; }
 
         if (env is null || env.Kind != expectedKind || env.Targets.Length == 0) return;
 
         WsMessage? data;
-        try
-        {
-            data = MessagePackSerializer.Typeless.Deserialize(env.Data, PayloadOptions) as WsMessage;
-        }
+        try { data = MessagePackSerializer.Typeless.Deserialize(env.Data, PayloadOptions) as WsMessage; }
         catch (MessagePackSerializationException) { return; }
 
         if (data is null) return;
@@ -273,10 +314,5 @@ public sealed class RedisConnectionManager : IWsConnectionManager, IAsyncDisposa
             await _sub.UnsubscribeAsync(_groupRedisChannel);
         }
         catch { }
-    }
-
-    public ValueTask Send(WsTarget target, WsMessage envelope, CancellationToken ct = default)
-    {
-        throw new NotImplementedException();
     }
 }
