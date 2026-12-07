@@ -1,10 +1,11 @@
-﻿using Moq;
+﻿using MessagePack;
+using Moq;
 using StackExchange.Redis;
+using System.Buffers;
 using System.Net.WebSockets;
-using System.Text.Json;
 using WebSockets.Otp.Abstractions.Connection;
-using WebSockets.Otp.Abstractions.Options;
 using WebSockets.Otp.Abstractions.Serializers;
+using WebSockets.Otp.Abstractions.Utils;
 
 namespace WebSockets.Otp.Redis.Tests;
 
@@ -76,9 +77,9 @@ public sealed class RedisConnectionManagerTests : IAsyncLifetime
     }
 
     private sealed record ConnectionHarness(
-    Mock<IWsConnection> Connection,
-    Mock<WebSocket> Socket,
-    Mock<IMessageSerializer> Serializer);
+        Mock<IWsConnection> Connection,
+        Mock<WebSocket> Socket,
+        Mock<IMessageSerializer> Serializer);
 
     private ConnectionHarness CreateConnection1(string id, WebSocketMessageType type = WebSocketMessageType.Text)
     {
@@ -258,14 +259,39 @@ public sealed class RedisConnectionManagerTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task SendAsync_ToConnection_DeliversPayload()
+    public void WsTarget_ToConnection_Null_Throws()
+    {
+        Assert.Throws<ArgumentNullException>(() => WsTarget.ToConnection(null!));
+    }
+
+    [Fact]
+    public void WsTarget_ToGroup_Null_Throws()
+    {
+        Assert.Throws<ArgumentNullException>(() => WsTarget.ToGroup(null!));
+    }
+
+    [Fact]
+    public void WsTarget_ToMany_Empty_IsEmpty()
+    {
+        Assert.True(WsTarget.ToMany().IsEmpty);
+    }
+
+    [Fact]
+    public void WsTarget_Broadcast_NotEmpty()
+    {
+        Assert.False(WsTarget.Broadcast().IsEmpty);
+        Assert.True(WsTarget.Broadcast().IsBroadcast);
+    }
+
+    [Fact]
+    public async Task Send_ToConnection_DeliversPayload()
     {
         await using var sut = NewSut();
         var conn = CreateConnection1("c1");
         await sut.TryAdd(conn.Connection.Object, CancellationToken.None);
 
         var headers = new EventMessage(string.Empty, new { Hello = "world" });
-        await sut.Send("c1", headers, CancellationToken.None);
+        await sut.Send(WsTarget.ToConnection("c1"), headers, CancellationToken.None);
 
         await WaitUntilAsync(() =>
             Task.FromResult(conn.Socket.Invocations.Any(i =>
@@ -273,16 +299,15 @@ public sealed class RedisConnectionManagerTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task SendAsync_EmptyConnectionId_NoOp()
+    public async Task Send_EmptyConnectionId_NoOp()
     {
         await using var sut = NewSut();
         var headers = new EventMessage(string.Empty, new { x = 1 });
-        await sut.Send("", headers, CancellationToken.None);
-        await sut.Send((string)null!, headers, CancellationToken.None);
+        await sut.Send(WsTarget.ToConnection(""), headers, CancellationToken.None);
     }
 
     [Fact]
-    public async Task SendAsync_MultipleConnections_DeliversToAll()
+    public async Task Send_MultipleConnections_DeliversToAll()
     {
         await using var sut = NewSut();
         var c1 = CreateConnection1("c1");
@@ -294,7 +319,7 @@ public sealed class RedisConnectionManagerTests : IAsyncLifetime
         await sut.TryAdd(c3.Connection.Object, CancellationToken.None);
 
         var headers = new EventMessage(string.Empty, new { x = 1 });
-        await sut.Send(["c1", "c2"], headers, CancellationToken.None);
+        await sut.Send(WsTarget.ToMany(connections: ["c1", "c2"]), headers, CancellationToken.None);
 
         await WaitUntilAsync(() =>
             Task.FromResult(
@@ -306,15 +331,15 @@ public sealed class RedisConnectionManagerTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task SendAsync_EmptyConnectionList_NoOp()
+    public async Task Send_EmptyConnectionList_NoOp()
     {
         await using var sut = NewSut();
         var headers = new EventMessage(string.Empty, new { x = 1 });
-        await sut.Send([], headers, CancellationToken.None);
+        await sut.Send(WsTarget.ToMany(), headers, CancellationToken.None);
     }
 
     [Fact]
-    public async Task SendToGroupAsync_DeliversToGroupMembers()
+    public async Task SendToGroup_DeliversToGroupMembers()
     {
         await using var sut = NewSut();
         var c1 = CreateConnection1("c1");
@@ -326,7 +351,7 @@ public sealed class RedisConnectionManagerTests : IAsyncLifetime
         await sut.AddToGroup("g1", "c2", CancellationToken.None);
 
         var headers = new EventMessage(string.Empty, new { grp = "hi" });
-        await sut.SendToGroup("g1", headers, CancellationToken.None);
+        await sut.Send(WsTarget.ToGroup("g1"), headers, CancellationToken.None);
 
         await WaitUntilAsync(() =>
             Task.FromResult(
@@ -335,15 +360,15 @@ public sealed class RedisConnectionManagerTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task SendToGroupAsync_EmptyGroup_NoOp()
+    public async Task SendToGroup_EmptyGroup_NoOp()
     {
         await using var sut = NewSut();
         var headers = new EventMessage(string.Empty, new { x = 1 });
-        await sut.SendToGroup("", headers, CancellationToken.None);
+        await sut.Send(WsTarget.ToGroup(""), headers, CancellationToken.None);
     }
 
     [Fact]
-    public async Task SendToGroupAsync_MultipleGroups_Delivers()
+    public async Task SendToGroup_MultipleGroups_Delivers()
     {
         await using var sut = NewSut();
         var c1 = CreateConnection1("c1");
@@ -355,7 +380,7 @@ public sealed class RedisConnectionManagerTests : IAsyncLifetime
         await sut.AddToGroup("g2", "c2", CancellationToken.None);
 
         var headers = new EventMessage(string.Empty, new { x = 1 });
-        await sut.SendToGroup(["g1", "g2"], headers, CancellationToken.None);
+        await sut.Send(WsTarget.ToMany(groups: ["g1", "g2"]), headers, CancellationToken.None);
 
         await WaitUntilAsync(() =>
             Task.FromResult(
@@ -364,15 +389,15 @@ public sealed class RedisConnectionManagerTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task SendToGroupAsync_EmptyList_NoOp()
+    public async Task SendToGroup_EmptyList_NoOp()
     {
         await using var sut = NewSut();
         var headers = new EventMessage(string.Empty, new { x = 1 });
-        await sut.SendToGroup(Array.Empty<string>(), headers, CancellationToken.None);
+        await sut.Send(WsTarget.ToMany(), headers, CancellationToken.None);
     }
 
     [Fact]
-    public async Task SendAsync_Broadcast_DeliversToAllConnections()
+    public async Task Send_Broadcast_DeliversToAllConnections()
     {
         await using var sut = NewSut();
         var c1 = CreateConnection1("c1");
@@ -384,7 +409,7 @@ public sealed class RedisConnectionManagerTests : IAsyncLifetime
         await sut.TryAdd(c3.Connection.Object, CancellationToken.None);
 
         var headers = new EventMessage(string.Empty, new { x = 1 });
-        await sut.Send(headers, CancellationToken.None);
+        await sut.Send(WsTarget.Broadcast(), headers, CancellationToken.None);
 
         await WaitUntilAsync(() =>
             Task.FromResult(
@@ -398,16 +423,108 @@ public sealed class RedisConnectionManagerTests : IAsyncLifetime
     {
         await using var sut = NewSut();
         var headers = new EventMessage(string.Empty, new { x = 1 });
-        await sut.Send(headers, CancellationToken.None);
+        await sut.Send(WsTarget.Broadcast(), headers, CancellationToken.None);
     }
 
     [Fact]
-    public async Task OnPubSubMessage_InvalidJson_Ignored()
+    public async Task Send_BroadcastWithExclude_SkipsExcluded()
+    {
+        await using var sut = NewSut();
+        var c1 = CreateConnection1("c1");
+        var c2 = CreateConnection1("c2");
+        var c3 = CreateConnection1("c3");
+
+        await sut.TryAdd(c1.Connection.Object, CancellationToken.None);
+        await sut.TryAdd(c2.Connection.Object, CancellationToken.None);
+        await sut.TryAdd(c3.Connection.Object, CancellationToken.None);
+
+        var headers = new EventMessage(string.Empty, new { x = 1 });
+        await sut.Send(WsTarget.Broadcast(exclude: ["c2"]), headers, CancellationToken.None);
+
+        await WaitUntilAsync(() =>
+            Task.FromResult(
+                c1.Socket.Invocations.Any(i => i.Method.Name == nameof(WebSocket.SendAsync)) &&
+                c3.Socket.Invocations.Any(i => i.Method.Name == nameof(WebSocket.SendAsync))));
+
+        Assert.DoesNotContain(c2.Socket.Invocations,
+            i => i.Method.Name == nameof(WebSocket.SendAsync));
+    }
+
+    [Fact]
+    public async Task Send_SingleGroupWithExclude_SkipsExcluded()
+    {
+        await using var sut = NewSut();
+        var c1 = CreateConnection1("c1");
+        var c2 = CreateConnection1("c2");
+
+        await sut.TryAdd(c1.Connection.Object, CancellationToken.None);
+        await sut.TryAdd(c2.Connection.Object, CancellationToken.None);
+        await sut.AddToGroup("g1", "c1", CancellationToken.None);
+        await sut.AddToGroup("g1", "c2", CancellationToken.None);
+
+        var headers = new EventMessage(string.Empty, new { x = 1 });
+        await sut.Send(WsTarget.ToGroup("g1", exclude: ["c2"]), headers, CancellationToken.None);
+
+        await WaitUntilAsync(() =>
+            Task.FromResult(c1.Socket.Invocations.Any(i => i.Method.Name == nameof(WebSocket.SendAsync))));
+
+        Assert.DoesNotContain(c2.Socket.Invocations,
+            i => i.Method.Name == nameof(WebSocket.SendAsync));
+    }
+
+    [Fact]
+    public async Task Send_MixedConnectionsAndGroups_DeliversToAll()
+    {
+        await using var sut = NewSut();
+        var c1 = CreateConnection1("c1");
+        var c2 = CreateConnection1("c2");
+        var c3 = CreateConnection1("c3");
+
+        await sut.TryAdd(c1.Connection.Object, CancellationToken.None);
+        await sut.TryAdd(c2.Connection.Object, CancellationToken.None);
+        await sut.TryAdd(c3.Connection.Object, CancellationToken.None);
+
+        await sut.AddToGroup("g1", "c2", CancellationToken.None);
+
+        var headers = new EventMessage(string.Empty, new { x = 1 });
+        await sut.Send(WsTarget.ToMany(connections: ["c1"], groups: ["g1"]), headers, CancellationToken.None);
+
+        await WaitUntilAsync(() =>
+            Task.FromResult(
+                c1.Socket.Invocations.Any(i => i.Method.Name == nameof(WebSocket.SendAsync)) &&
+                c2.Socket.Invocations.Any(i => i.Method.Name == nameof(WebSocket.SendAsync))));
+
+        Assert.DoesNotContain(c3.Socket.Invocations,
+            i => i.Method.Name == nameof(WebSocket.SendAsync));
+    }
+
+    [Fact]
+    public async Task Send_Mixed_DeduplicatesConnectionIncludedViaGroup()
+    {
+        await using var sut = NewSut();
+        var c1 = CreateConnection1("c1");
+
+        await sut.TryAdd(c1.Connection.Object, CancellationToken.None);
+        await sut.AddToGroup("g1", "c1", CancellationToken.None);
+
+        var headers = new EventMessage(string.Empty, new { x = 1 });
+        await sut.Send(WsTarget.ToMany(connections: ["c1"], groups: ["g1"]), headers, CancellationToken.None);
+
+        await WaitUntilAsync(() =>
+            Task.FromResult(c1.Socket.Invocations.Any(i => i.Method.Name == nameof(WebSocket.SendAsync))));
+
+        Assert.Single(
+            c1.Socket.Invocations,
+            i => i.Method.Name == nameof(WebSocket.SendAsync));
+    }
+
+    [Fact]
+    public async Task OnPubSubMessage_InvalidPayload_Ignored()
     {
         await using var sut = NewSut();
 
         var sub = _fx.Multiplexer.GetSubscriber();
-        await sub.PublishAsync(RedisChannel.Literal("ws:pubsub:direct"), "not-json");
+        await sub.PublishAsync(RedisChannel.Literal("ws:pubsub:direct"), "not-msgpack");
         await Task.Delay(100);
     }
 
@@ -416,17 +533,19 @@ public sealed class RedisConnectionManagerTests : IAsyncLifetime
     {
         await using var sut = NewSut();
 
-        var envelope = new
+        var unknownBytes = MessagePackSerializer.Serialize(
+            "Definitely.Not.A.Real.Type, FakeAsm");
+
+        var env = new
         {
             Kind = "direct",
+            Data = unknownBytes,
             Targets = new[] { "c1" },
-            Data = "{}",
-            TypeName = "Definitely.Not.A.Real.Type, FakeAsm"
         };
-        var json = JsonSerializer.Serialize(envelope);
+        var payload = MessagePackSerializer.Serialize(env);
 
         var sub = _fx.Multiplexer.GetSubscriber();
-        await sub.PublishAsync(RedisChannel.Literal("ws:pubsub:direct"), json);
+        await sub.PublishAsync(RedisChannel.Literal("ws:pubsub:direct"), payload);
 
         await Task.Delay(100);
     }
@@ -438,17 +557,10 @@ public sealed class RedisConnectionManagerTests : IAsyncLifetime
         var conn = CreateConnection("c1");
         await sut.TryAdd(conn.Object, CancellationToken.None);
 
-        var envelope = new
-        {
-            Kind = "group",
-            Targets = new[] { "c1" },
-            Data = "{}",
-            TypeName = typeof(string).AssemblyQualifiedName
-        };
-        var json = JsonSerializer.Serialize(envelope);
-
+        var headers = new EventMessage(string.Empty, new { x = 1 });
+        var payload = BuildEnvelope("group", headers, ["c1"]);
         await _fx.Multiplexer.GetSubscriber()
-            .PublishAsync(RedisChannel.Literal("ws:pubsub:direct"), json);
+            .PublishAsync(RedisChannel.Literal("ws:pubsub:direct"), payload);
 
         await Task.Delay(150);
 
@@ -464,7 +576,7 @@ public sealed class RedisConnectionManagerTests : IAsyncLifetime
         await sut.TryAdd(conn.Object, CancellationToken.None);
 
         var headers = new EventMessage(string.Empty, new { x = 1 });
-        await sut.Send("ghost-connection", headers, CancellationToken.None);
+        await sut.Send(WsTarget.ToConnection("ghost-connection"), headers, CancellationToken.None);
 
         await Task.Delay(150);
 
@@ -480,6 +592,11 @@ public sealed class RedisConnectionManagerTests : IAsyncLifetime
         var socket = new Mock<WebSocket>();
         var serializer = new Mock<IMessageSerializer>();
         serializer.SetupGet(s => s.Type).Returns(WebSocketMessageType.Text);
+        serializer
+            .Setup(s => s.SerializeMessage(
+                It.IsAny<WsMessage>(),
+                It.IsAny<IBufferWriter<byte>>()))
+            .Throws(new InvalidOperationException("boom"));
 
         var conn = new Mock<IWsConnection>();
         conn.SetupGet(c => c.Id).Returns("c1");
@@ -489,7 +606,7 @@ public sealed class RedisConnectionManagerTests : IAsyncLifetime
         await sut.TryAdd(conn.Object, CancellationToken.None);
 
         var headers = new EventMessage(string.Empty, new { x = 1 });
-        await sut.Send("c1", headers, CancellationToken.None);
+        await sut.Send(WsTarget.ToConnection("c1"), headers, CancellationToken.None);
 
         await Task.Delay(200);
 
@@ -520,7 +637,7 @@ public sealed class RedisConnectionManagerTests : IAsyncLifetime
 
         await sut.TryAdd(conn.Object, CancellationToken.None);
         var headers = new EventMessage(string.Empty, new { x = 1 });
-        await sut.Send("c1", headers, CancellationToken.None);
+        await sut.Send(WsTarget.ToConnection("c1"), headers, CancellationToken.None);
         await Task.Delay(200);
     }
 
@@ -552,7 +669,7 @@ public sealed class RedisConnectionManagerTests : IAsyncLifetime
         await sut.TryAdd(cBinary.Object, CancellationToken.None);
 
         var headers = new EventMessage(string.Empty, new { x = 1 });
-        await sut.Send(["cText", "cBinary"], headers, CancellationToken.None);
+        await sut.Send(WsTarget.ToMany(connections: ["cText", "cBinary"]), headers, CancellationToken.None);
 
         await WaitUntilAsync(() =>
             Task.FromResult(
@@ -593,7 +710,7 @@ public sealed class RedisConnectionManagerTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task SendAsync_DirectMessage_ReachesConnectionOnOtherManager()
+    public async Task Send_DirectMessage_ReachesConnectionOnOtherManager()
     {
         await using var sutA = NewSut();
         await using var sutB = NewSut();
@@ -605,7 +722,7 @@ public sealed class RedisConnectionManagerTests : IAsyncLifetime
         await Task.Delay(100);
 
         var headers = new EventMessage(string.Empty, new { hello = "cross" });
-        await sutA.Send("cross-1", headers, CancellationToken.None);
+        await sutA.Send(WsTarget.ToConnection("cross-1"), headers, CancellationToken.None);
 
         await WaitUntilAsync(() =>
             Task.FromResult(connOnB.Socket.Invocations.Any(i =>
@@ -613,7 +730,7 @@ public sealed class RedisConnectionManagerTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task SendToGroupAsync_ReachesGroupMembersOnOtherManager()
+    public async Task SendToGroup_ReachesGroupMembersOnOtherManager()
     {
         await using var sutA = NewSut();
         await using var sutB = NewSut();
@@ -626,10 +743,17 @@ public sealed class RedisConnectionManagerTests : IAsyncLifetime
         await Task.Delay(200);
 
         var headers = new EventMessage(string.Empty, new { x = 1 });
-        await sutA.SendToGroup("shared-group", headers, CancellationToken.None);
+        await sutA.Send(WsTarget.ToGroup("shared-group"), headers, CancellationToken.None);
 
         await WaitUntilAsync(() =>
             Task.FromResult(connOnB.Socket.Invocations.Any(
                 i => i.Method.Name == nameof(WebSocket.SendAsync))));
+    }
+
+    private static byte[] BuildEnvelope(string kind, WsMessage data, string[] targets)
+    {
+        var dataBytes = MessagePackSerializer.Typeless.Serialize(data, MessagePackSerializer.Typeless.DefaultOptions);
+        var env = new object?[] { kind, dataBytes, targets };
+        return MessagePackSerializer.Serialize(env);
     }
 }
