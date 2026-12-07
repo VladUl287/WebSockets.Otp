@@ -81,7 +81,7 @@ public sealed class DefaultHandshakeHandlerTests
         var result = await handler.HandleAsync(socket.Object, DefaultOptions(), CancellationToken.None);
 
         Assert.True(result.IsError);
-        Assert.Equal("Handshake failed: no initial message received.", result.Error.Value);
+        Assert.Equal("No initial message received.", result.Error.Value);
         socket.Verify(
             s => s.SendAsync(
                 It.IsAny<ReadOnlyMemory<byte>>(),
@@ -106,7 +106,7 @@ public sealed class DefaultHandshakeHandlerTests
         var result = await handler.HandleAsync(socket.Object, DefaultOptions(), CancellationToken.None);
 
         Assert.True(result.IsError);
-        Assert.Equal("Handshake failed: could not deserialize handshake options.", result.Error.Value);
+        Assert.Equal("Could not deserialize handshake options.", result.Error.Value);
         socket.Verify(
             s => s.SendAsync(
                 It.IsAny<ReadOnlyMemory<byte>>(),
@@ -155,7 +155,7 @@ public sealed class DefaultHandshakeHandlerTests
         var result = await handler.HandleAsync(socket.Object, DefaultOptions(), CancellationToken.None);
 
         Assert.True(result.IsError);
-        Assert.Equal($"Handshake failed: unsupported transfer protocol 'unknown'.", result.Error.Value);
+        Assert.Equal($"Unsupported transfer protocol 'unknown'.", result.Error.Value);
         socket.Verify(
             s => s.SendAsync(
                 It.IsAny<ReadOnlyMemory<byte>>(),

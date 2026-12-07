@@ -67,7 +67,7 @@ public class DefaultMessageDispatcherTests
                 Metadata = withMetadata
                     ? new EndpointMetadataCollection(new object())
                     : EndpointMetadataCollection.Empty,
-                InvokerFactory = null
+                InvokerFactory = (s) => Invoker
             };
 
             var services = new ServiceCollection();
@@ -86,7 +86,7 @@ public class DefaultMessageDispatcherTests
             Buffer.Memory.Returns(Memory<byte>.Empty);
 
             Manager
-                .Send(Arg.Any<string>(), Arg.Any<WsMessage>(), Arg.Any<CancellationToken>())
+                .Send(Arg.Any<WsTarget>(), Arg.Any<WsMessage>(), Arg.Any<CancellationToken>())
                 .Returns(ValueTask.CompletedTask);
 
             ContextFactory
@@ -141,7 +141,7 @@ public class DefaultMessageDispatcherTests
 
         await f.Dispatcher.DispatchMessage(f.GlobalContext, f.Serializer, f.Buffer, CancellationToken.None);
 
-        await f.Manager.Received(1).Send("conn-1",
+        await f.Manager.Received(1).Send(WsTarget.ToConnection("conn-1"),
             Arg.Is<WsMessage>(m => IsErrorMessage(m, WsErrorCode.UnknownRoute)),
             Arg.Any<CancellationToken>());
     }
@@ -154,7 +154,7 @@ public class DefaultMessageDispatcherTests
 
         await f.Dispatcher.DispatchMessage(f.GlobalContext, f.Serializer, f.Buffer, CancellationToken.None);
 
-        await f.Manager.Received(1).Send("conn-1",
+        await f.Manager.Received(1).Send(WsTarget.ToConnection("conn-1"),
             Arg.Is<WsMessage>(m => IsErrorMessage(m, WsErrorCode.UnknownRoute, 99u)),
             Arg.Any<CancellationToken>());
     }
@@ -168,7 +168,7 @@ public class DefaultMessageDispatcherTests
         await f.Dispatcher.DispatchMessage(f.GlobalContext, f.Serializer, f.Buffer, CancellationToken.None);
 
         await f.Manager.DidNotReceive()
-            .Send(Arg.Any<string>(), Arg.Any<WsMessage>(), Arg.Any<CancellationToken>());
+            .Send(Arg.Any<WsTarget>(), Arg.Any<WsMessage>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -187,7 +187,7 @@ public class DefaultMessageDispatcherTests
         Assert.False(authorizerCalled);
         await f.Invoker.Received(1).Invoke(Arg.Any<IEndpointContext>());
         await f.Manager.DidNotReceive()
-            .Send(Arg.Any<string>(), Arg.Any<WsMessage>(), Arg.Any<CancellationToken>());
+            .Send(Arg.Any<WsTarget>(), Arg.Any<WsMessage>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -203,7 +203,7 @@ public class DefaultMessageDispatcherTests
 
         await f.Invoker.Received(1).Invoke(Arg.Any<IEndpointContext>());
         await f.Manager.DidNotReceive()
-            .Send(Arg.Any<string>(), Arg.Any<WsMessage>(), Arg.Any<CancellationToken>());
+            .Send(Arg.Any<WsTarget>(), Arg.Any<WsMessage>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -217,7 +217,7 @@ public class DefaultMessageDispatcherTests
 
         await f.Dispatcher.DispatchMessage(f.GlobalContext, f.Serializer, f.Buffer, CancellationToken.None);
 
-        await f.Manager.Received(1).Send("conn-1",
+        await f.Manager.Received(1).Send(WsTarget.ToConnection("conn-1"),
             Arg.Is<WsMessage>(m => IsErrorMessage(m, WsErrorCode.Unauthorized, "denied")),
             Arg.Any<CancellationToken>());
 
@@ -238,7 +238,7 @@ public class DefaultMessageDispatcherTests
 
         await f.Dispatcher.DispatchMessage(f.GlobalContext, f.Serializer, f.Buffer, CancellationToken.None);
 
-        await f.Manager.Received(1).Send("conn-1",
+        await f.Manager.Received(1).Send(WsTarget.ToConnection("conn-1"),
             Arg.Is<WsMessage>(m => IsErrorMessage(m, WsErrorCode.Internal)),
             Arg.Any<CancellationToken>());
     }
@@ -261,7 +261,7 @@ public class DefaultMessageDispatcherTests
         await f.Dispatcher.DispatchMessage(f.GlobalContext, f.Serializer, f.Buffer, cts.Token);
 
         await f.Manager.DidNotReceive()
-            .Send(Arg.Any<string>(), Arg.Any<WsMessage>(), Arg.Any<CancellationToken>());
+            .Send(Arg.Any<WsTarget>(), Arg.Any<WsMessage>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -347,7 +347,7 @@ public class DefaultMessageDispatcherTests
         await manager.TryFailAsync("conn", (CorrelationId)0u, WsErrorCode.Internal, "boom", CancellationToken.None);
 
         await manager.DidNotReceive()
-            .Send(Arg.Any<string>(), Arg.Any<WsMessage>(), Arg.Any<CancellationToken>());
+            .Send(Arg.Any<WsTarget>(), Arg.Any<WsMessage>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]

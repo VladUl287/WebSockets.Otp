@@ -98,7 +98,7 @@ public sealed class EndpointAuthorizerTests : IClassFixture<EndpointAuthorizerFi
         var result = await _sut.AuthorizeAsync(_fixture.Services, ctx, endpoint);
 
         Assert.False(result.IsSuccess);
-        Assert.Equal("Authorization failed. Reason=DenyAnonymousAuthorizationRequirement: Requires an authenticated user.", result.Error);
+        Assert.Equal("DenyAnonymousAuthorizationRequirement: Requires an authenticated user.", result.Error);
     }
 
     [Fact]
