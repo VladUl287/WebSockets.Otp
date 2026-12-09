@@ -118,13 +118,13 @@ public class WebSocketComparisonBenchmarks
     }
 
     [Benchmark(Baseline = true)]
-    public Task SignalR_Backend_Echo()
+    public Task SignalR()
     {
         return _signalRClient.SendAndReceiveAsync(SignalREchoRequest);
     }
 
     [Benchmark]
-    public Task WebSocketsOtp_Backend_Echo()
+    public Task WebSocketsOtp()
     {
         return _myLibClient.SendAndReceiveAsync(MyLibEchoRequest);
     }
