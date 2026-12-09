@@ -7,6 +7,10 @@ A minimal WebSocket library for ASP.NET Core inspired by REPR principles. Provid
 
 ## Full Documentation: [docs](https://vladul287.github.io/)
 
+## Table of Contents
+* [Quick Start](#quick-start)
+* [Benchmarks](#benchmarks)
+
 ## Quick Start
 
 ### Install Package
