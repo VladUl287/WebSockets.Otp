@@ -7,15 +7,15 @@ A minimal WebSocket library for ASP.NET Core inspired by REPR principles. Provid
 
 ## Full Documentation: [docs](https://vladul287.github.io/)
 
-### Quick Start
+## Quick Start
 
-## Install Package
+### Install Package
 
 ```sh
 dotnet add package WebSockets.Otp.Core
 ```
 
-## Configure Services
+### Configure Services
 
 ```cs
 var builder = WebApplication.CreateBuilder(args);
@@ -37,7 +37,7 @@ app.MapEndpoints(
     });
 ```
 
-## Add Request DTO
+### Add Request DTO
 
 ```cs
 public class ChatMessage
@@ -47,7 +47,7 @@ public class ChatMessage
 }
 ```
 
-## Add Response DTO
+### Add Response DTO
 
 ```cs
 public class ChatMessageSent
@@ -57,7 +57,7 @@ public class ChatMessageSent
 }
 ```
 
-## Define your endpoint
+### Define your endpoint
 
 ```cs
 [WsEndpoint("chat/message/send")]
@@ -80,13 +80,13 @@ public class SendChatMessageEndpoint : WsEndpoint<ChatMessage, ChatMessageSent>
 }
 ```
 
-## Install Client
+### Install Client
 
 ```sh
 npm i websockets.otp.js
 ```
 
-## Configure Client
+### Configure Client
 
 ```js
 const client = useWsClient({
@@ -111,3 +111,18 @@ const { messageId, sentAt } = await client.send<ChatMessage, ChatMessageSent>(
 
 console.log(messageId, sentAt)
 ```
+
+# Benchmarks
+
+## BenchmarkDotNet
+
+> **Benchmark Source Code:** [WebSocketComparisonBenchmarks.cs](https://github.com/VladUl287/WebSockets.Otp/blob/main/WebSockets.Otp.Benchmark/WebSocketComparisonBenchmarks.cs)
+
+| Method        | Job       | Runtime   | Mean     | Error     | StdDev    | Ratio | RatioSD | Gen0   | Gen1   | Allocated | Alloc Ratio |
+|-------------- |---------- |---------- |---------:|----------:|----------:|------:|--------:|-------:|-------:|----------:|------------:|
+| SignalR       | .NET 10.0 | .NET 10.0 | 5.287 us | 0.0434 us | 0.0384 us |  0.92 |    0.01 | 0.1831 |      - |   2.84 KB |        1.00 |
+| WebSockets.Otp | .NET 10.0 | .NET 10.0 | 3.490 us | 0.0190 us | 0.0159 us |  0.61 |    0.01 | 0.2289 | 0.0153 |    2.8 KB |        0.98 |
+| SignalR       | .NET 8.0  | .NET 8.0  | 5.730 us | 0.0621 us | 0.0551 us |  1.00 |    0.01 | 0.2136 |      - |   2.84 KB |        1.00 |
+| WebSockets.Otp | .NET 8.0  | .NET 8.0  | 3.826 us | 0.0247 us | 0.0219 us |  0.67 |    0.01 | 0.2289 | 0.0153 |   2.78 KB |        0.98 |
+| SignalR       | .NET 9.0  | .NET 9.0  | 5.217 us | 0.0851 us | 0.0796 us |  0.91 |    0.02 | 0.1831 |      - |   2.84 KB |        1.00 |
+| WebSockets.Otp | .NET 9.0  | .NET 9.0  | 3.652 us | 0.0227 us | 0.0212 us |  0.64 |    0.01 | 0.2289 | 0.0153 |   2.78 KB |        0.98 |
