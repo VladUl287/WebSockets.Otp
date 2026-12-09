@@ -139,7 +139,7 @@ public class MessageDispatcherBenchmark
 public sealed record Request(string Msg);
 
 [Authorize]
-//[WsEndpoint("echo")]
+[WsEndpoint("echo")]
 public class EndpointTest : WsEndpoint<Request>
 {
     public override Task HandleAsync(Request request, IEndpointContext context)
