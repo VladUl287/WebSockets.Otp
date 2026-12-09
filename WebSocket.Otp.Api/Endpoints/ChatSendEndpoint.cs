@@ -7,7 +7,11 @@ using WebSockets.Otp.Api.Models;
 namespace WebSockets.Otp.Api.Endpoints;
 
 //[Authorize(Policy = "test")]
+[WsProcessor<TestPreProcessor>]
 [WsProcessor<LogPreProcessor<ChatMessage>>]
+[WsProcessor<TestProcessor>]
+[WsProcessor<LogPostProcessor<ChatMessage>>]
+[WsProcessor<Test3Processor<ChatMessage, WsResult<ChatMessage>>>]
 [WsEndpoint("chat/message/send", ServiceLifetime.Scoped)]
 public sealed class ChatSendEndpoint : WsEndpoint<ChatMessage, WsResult<ChatMessage>>
 {
