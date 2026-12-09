@@ -250,7 +250,7 @@ public static class ServiceCollectionExtensions
 
                     var compileTypedPostProcessor = typeof(PostProcessoCompiler)
                        .GetMethod(nameof(PostProcessoCompiler.CompileTyped), 1, [typeof(IServiceProvider), typeof(IReadOnlyList<Type>)])!
-                       .MakeGenericMethod(genericArgs[0], genericArgs[1]);
+                       .MakeGenericMethod(genericArgs[0]);
 
                     invokerFactory = (services) =>
                     {
@@ -267,8 +267,8 @@ public static class ServiceCollectionExtensions
                 invokerFactory = (services) =>
                 {
                     var preProcessors = PreProcessorCompiler.CompileUntyped(services, preProcessorsTypes);
-                    var postProcessors = PostProcessoCompiler.CompileUntyped(services, preProcessorsTypes);
-                    return (IEndpointInvoker)Activator.CreateInstance(invokerType, preProcessors, postProcessors)!;
+                    var postProcessors = PostProcessoCompiler.CompileUntyped(services, postProcessorsTypes);
+                    return (IEndpointInvoker)Activator.CreateInstance(invokerType, args: [preProcessors, postProcessors])!;
                 };
             }
 
