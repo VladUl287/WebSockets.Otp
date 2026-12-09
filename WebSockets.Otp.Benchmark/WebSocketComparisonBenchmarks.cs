@@ -1,18 +1,16 @@
 ﻿using BenchmarkDotNet.Attributes;
+using BenchmarkDotNet.Jobs;
 using Microsoft.AspNetCore.Builder;
-using Microsoft.AspNetCore.Http.Connections;
 using Microsoft.AspNetCore.SignalR;
-using Microsoft.AspNetCore.SignalR.Client;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using System.Net.WebSockets;
-using System.Text.Json;
+using System.Text;
 using WebSockets.Otp.Abstractions.Attributes;
 using WebSockets.Otp.Abstractions.Endpoints;
 using WebSockets.Otp.Core.Extensions;
 using WebSockets.Otp.Core.Middleware;
-using WebSockets.Otp.Core.Serializers;
-using static WebSockets.Otp.Benchmark.MyCustomClient;
 
 namespace WebSockets.Otp.Benchmark;
 
@@ -31,102 +29,113 @@ public class EchoEndpoint : WsEndpoint<MyRequest, MyResponse>
 public sealed record MyRequest(string Value);
 public sealed record MyResponse(string Value);
 
-public sealed class MyCustomClient(WebSocket socket) : IDisposable
+public sealed class RawWebSocketHarness(WebSocket socket) : IDisposable
 {
-    private readonly JsonMessageSerializer _serializer = new(JsonSerializerOptions.Web);
-    private readonly Memory<byte> _buffer = new byte[4096];
+    private readonly byte[] _receiveBuffer = new byte[4096];
 
-    public async Task HandshakeAsync()
+    public async Task HandshakeAsync(ReadOnlyMemory<byte> handshakePayload)
     {
-        var handshakeMessage = JsonSerializer.SerializeToUtf8Bytes(new { protocol = "json" });
-        await socket.SendAsync(handshakeMessage, WebSocketMessageType.Text, true, default);
-        await socket.ReceiveAsync(_buffer, default);
+        await socket.SendAsync(handshakePayload, WebSocketMessageType.Text, endOfMessage: true, CancellationToken.None);
+        await DrainMessageAsync();
     }
 
-    public sealed record LibResponse<TRes>(uint Id, TRes Value);
-
-    public async Task<TRes> SendAsync<TReq, TRes>(string key, TReq req)
+    public async Task SendAndReceiveAsync(ReadOnlyMemory<byte> requestPayload)
     {
-        var reqBytes = JsonSerializer.SerializeToUtf8Bytes(new { id = 1, key, value = req }, JsonSerializerOptions.Web);
-        await socket.SendAsync(reqBytes, WebSocketMessageType.Text, true, default);
+        await socket.SendAsync(requestPayload, WebSocketMessageType.Text, endOfMessage: true, CancellationToken.None);
+        await DrainMessageAsync();
+    }
 
-        var data = await socket.ReceiveAsync(_buffer, default);
-        var response = _serializer.Deserialize<LibResponse<TRes>>(_buffer[..data.Count]);
-        return response!.Value;
+    private async Task DrainMessageAsync()
+    {
+        ValueWebSocketReceiveResult result;
+        do
+        {
+            result = await socket.ReceiveAsync(_receiveBuffer.AsMemory(), CancellationToken.None);
+        }
+        while (!result.EndOfMessage);
     }
 
     public void Dispose() => socket.Dispose();
 }
 
 [MemoryDiagnoser]
+[SimpleJob(RuntimeMoniker.Net80, baseline: true)]
+[SimpleJob(RuntimeMoniker.Net90)]
+[SimpleJob(RuntimeMoniker.Net10_0)]
 public class WebSocketComparisonBenchmarks
 {
     private TestServer _signalRServer = null!;
-    private HubConnection _hubConnection = null!;
+    private RawWebSocketHarness _signalRClient = null!;
 
     private TestServer _myLibServer = null!;
-    private MyCustomClient _myLibClient = null!;
+    private RawWebSocketHarness _myLibClient = null!;
+
+    private static readonly ReadOnlyMemory<byte> SignalRHandshake =
+        Encoding.UTF8.GetBytes("{\"protocol\":\"json\",\"version\":1}\u001e");
+
+    private static readonly ReadOnlyMemory<byte> SignalREchoRequest =
+        Encoding.UTF8.GetBytes("{\"type\":1,\"invocationId\":\"1\",\"target\":\"Echo\",\"arguments\":[{\"value\":\"hello\"}]}\u001e");
+
+    private static readonly ReadOnlyMemory<byte> MyLibHandshake =
+        Encoding.UTF8.GetBytes("{\"protocol\":\"json\"}");
+
+    private static readonly ReadOnlyMemory<byte> MyLibEchoRequest =
+        Encoding.UTF8.GetBytes("{\"id\":1,\"key\":\"Echo\",\"value\":{\"value\":\"hello\"}}");
 
     [GlobalSetup]
     public async Task Setup()
     {
+        //SignalR
         var srBuilder = WebApplication.CreateBuilder();
+        srBuilder.Logging.ClearProviders();
         srBuilder.WebHost.UseTestServer();
         srBuilder.Services.AddSignalR();
+
         var srApp = srBuilder.Build();
         srApp.MapHub<EchoHub>("/hub");
         await srApp.StartAsync();
+
         _signalRServer = srApp.GetTestServer();
+        var srSocket = await _signalRServer.CreateWebSocketClient().ConnectAsync(new Uri("ws://localhost/hub"), CancellationToken.None);
+        _signalRClient = new RawWebSocketHarness(srSocket);
+        await _signalRClient.HandshakeAsync(SignalRHandshake);
 
-        _hubConnection = new HubConnectionBuilder()
-            .WithUrl("ws://localhost/hub", options =>
-            {
-                options.Transports = HttpTransportType.WebSockets;
-                options.SkipNegotiation = true;
-                options.WebSocketFactory = async (ctx, ct) =>
-                {
-                    var wsClient = _signalRServer.CreateWebSocketClient();
-                    return await wsClient.ConnectAsync(ctx.Uri, ct);
-                };
-            })
-            .Build();
-        await _hubConnection.StartAsync();
-
+        //WebSockets.Otp
         var libBuilder = WebApplication.CreateBuilder();
+        libBuilder.Logging.ClearProviders();
         libBuilder.WebHost.UseTestServer();
         libBuilder.Services.AddWsEndpoints();
+
         var libApp = libBuilder.Build();
         libApp.UseWebSockets();
         libApp.MapWsEndpoints("/ws");
         await libApp.StartAsync();
-        _myLibServer = libApp.GetTestServer();
 
-        var wsClient = _myLibServer.CreateWebSocketClient();
-        var socket = await wsClient.ConnectAsync(new Uri("ws://localhost/ws"), default);
-        _myLibClient = new MyCustomClient(socket);
-        await _myLibClient.HandshakeAsync();
+        _myLibServer = libApp.GetTestServer();
+        var libSocket = await _myLibServer.CreateWebSocketClient().ConnectAsync(new Uri("ws://localhost/ws"), CancellationToken.None);
+        _myLibClient = new RawWebSocketHarness(libSocket);
+        await _myLibClient.HandshakeAsync(MyLibHandshake);
     }
 
     [Benchmark(Baseline = true)]
-    public Task<MyResponse> SignalR_RequestResponse()
+    public Task SignalR_Backend_Echo()
     {
-        return _hubConnection.InvokeAsync<MyResponse>("Echo", new MyRequest("hello"));
+        return _signalRClient.SendAndReceiveAsync(SignalREchoRequest);
     }
 
     [Benchmark]
-    public Task<MyResponse> MyLib_RequestResponse()
+    public Task WebSocketsOtp_Backend_Echo()
     {
-        return _myLibClient.SendAsync<MyRequest, MyResponse>("Echo", new MyRequest("hello"));
+        return _myLibClient.SendAndReceiveAsync(MyLibEchoRequest);
     }
 
     [GlobalCleanup]
-    public async Task Cleanup()
+    public void Cleanup()
     {
-        await _hubConnection.DisposeAsync();
+        _signalRClient.Dispose();
         _signalRServer.Dispose();
 
         _myLibClient.Dispose();
         _myLibServer.Dispose();
     }
 }
-
