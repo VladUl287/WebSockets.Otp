@@ -17,7 +17,7 @@ public static class CSharpTrieCodeGenerator
         body.Append("return -1;");
 
         var sb = new StringBuilder();
-        sb.Append("public static class GeneratedTrie{public static int Resolve(System.ReadOnlyMemory<byte> b, int i){var a=b.Span;");
+        sb.Append("public static class GeneratedTrie{public static int Resolve(System.ReadOnlyMemory<byte> b){var a=b.Span;");
         sb.Append(body);
         sb.Append("}}");
         return sb.ToString();
@@ -31,8 +31,8 @@ public static class CSharpTrieCodeGenerator
         var count = values.Count;
 
         if (count == 0) return "return -1;";
-        if (count == 1 && d >= values[0].Bytes.Length)
-            return $"return {values[0].Index};";
+        if (count == 1 && d == values[0].Bytes.Length)
+            return $"return (a.Length == {values[0].Bytes.Length}) ? {values[0].Index} : -1;";
 
         if (count == 1)
         {
@@ -46,17 +46,17 @@ public static class CSharpTrieCodeGenerator
                 byte a1 = b[i], a2 = b[i + 1], a3 = b[i + 2], a4 = b[i + 3];
 
                 int packValue = unchecked(a1 | (a2 << 8) | (a3 << 16) | (a4 << 24));
-                chunks.Add($"((a[i+{i}] | (a[i+{i + 1}] << 8) | (a[i+{i + 2}] << 16) | (a[i+{i + 3}] << 24)) == {packValue})");
+                chunks.Add($"((a[{i}] | (a[{i + 1}] << 8) | (a[{i + 2}] << 16) | (a[{i + 3}] << 24)) == {packValue})");
                 i += 4;
             }
 
             while (i < b.Length)
             {
-                chunks.Add($"a[i+{i}] == {b[i]}");
+                chunks.Add($"a[{i}] == {b[i]}");
                 i++;
             }
 
-            return $"return ({string.Join(" && ", chunks)}) ? {v.Index} : -1;";
+            return $"return (a.Length == {b.Length} && {string.Join(" && ", chunks)}) ? {v.Index} : -1;";
         }
 
         bool canPack4 = values.All(c => (c.Bytes.Length - d) > 4);
@@ -95,7 +95,8 @@ public static class CSharpTrieCodeGenerator
             }
 
             var sb = new StringBuilder();
-            sb.Append($"switch (a[i+{d}] | (a[i+{d + 1}] << 8) | (a[i+{d + 2}] << 16) | (a[i+{d + 3}] << 24)) {{");
+            sb.Append($"if (a.Length < {d + 4}) return -1;");
+            sb.Append($"switch (a[{d}] | (a[{d + 1}] << 8) | (a[{d + 2}] << 16) | (a[{d + 3}] << 24)) {{");
             foreach (var kv in map)
             {
                 sb.Append($"case {kv.Key}: {{");
@@ -136,11 +137,12 @@ public static class CSharpTrieCodeGenerator
             }
 
             var sb = new StringBuilder();
-            sb.Append($"switch (a[i+{d}] | (a[i+{d + 1}] << 8) | (a[i+{d + 2}] << 16)) {{");
+            sb.Append($"if (a.Length < {d + 3}) return -1;");
+            sb.Append($"switch (a[{d}] | (a[{d + 1}] << 8) | (a[{d + 2}] << 16)) {{");
             foreach (var kv in map)
             {
                 sb.Append($"case {kv.Key}: {{");
-                sb.Append(Build(kv.Value, d + 4));
+                sb.Append(Build(kv.Value, d + 3));
                 sb.Append('}');
             }
             sb.Append("default: return -1;}");
@@ -159,7 +161,7 @@ public static class CSharpTrieCodeGenerator
                     int by = b[d];
                     if (!map.TryGetValue(by, out var list))
                     {
-                        list = new List<Value>();
+                        list = [];
                         map[by] = list;
                     }
                     list.Add(value);
@@ -170,14 +172,15 @@ public static class CSharpTrieCodeGenerator
             }
 
             var sb = new StringBuilder();
-            sb.Append($"switch (a[i+{d}]) {{");
+            sb.Append($"if (a.Length < {d + 1}) return {defaultIndex};");
+            sb.Append($"switch (a[{d}]) {{");
             foreach (var kv in map)
             {
                 sb.Append($"case {kv.Key}: {{");
                 sb.Append(Build(kv.Value, d + 1));
                 sb.Append('}');
             }
-            sb.Append($"default: return {defaultIndex};}}");
+            sb.Append($"default: return -1;}}");
             return sb.ToString();
         }
     }
