@@ -17,7 +17,9 @@ public static class CSharpTrieCodeGenerator
         body.Append("return -1;");
 
         var sb = new StringBuilder();
-        sb.Append("public static class GeneratedTrie{public static int Resolve(System.ReadOnlyMemory<byte> b){var a=b.Span;");
+        sb.Append("using System;using System.Runtime.InteropServices;using System.Runtime.CompilerServices;");
+        sb.Append("using System;public static class GeneratedTrie{public static int Resolve(System.ReadOnlyMemory<byte> b){var a=b.Span;");
+        sb.Append($"ref var refer = ref MemoryMarshal.GetReference(a);");
         sb.Append(body);
         sb.Append("}}");
         return sb.ToString();
@@ -46,7 +48,7 @@ public static class CSharpTrieCodeGenerator
                 byte a1 = b[i], a2 = b[i + 1], a3 = b[i + 2], a4 = b[i + 3];
 
                 int packValue = unchecked(a1 | (a2 << 8) | (a3 << 16) | (a4 << 24));
-                chunks.Add($"((a[{i}] | (a[{i + 1}] << 8) | (a[{i + 2}] << 16) | (a[{i + 3}] << 24)) == {packValue})");
+                chunks.Add($"(Unsafe.As<byte, int>(ref Unsafe.Add(ref refer, {i})) == {packValue})");
                 i += 4;
             }
 
@@ -96,7 +98,7 @@ public static class CSharpTrieCodeGenerator
 
             var sb = new StringBuilder();
             sb.Append($"if (a.Length < {d + 4}) return -1;");
-            sb.Append($"switch (a[{d}] | (a[{d + 1}] << 8) | (a[{d + 2}] << 16) | (a[{d + 3}] << 24)) {{");
+            sb.Append($"switch (Unsafe.As<byte, int>(ref Unsafe.Add(ref refer, {d}))) {{");
             foreach (var kv in map)
             {
                 sb.Append($"case {kv.Key}: {{");
