@@ -1,4 +1,5 @@
 ﻿using System.Text;
+using System.Runtime.CompilerServices;
 
 namespace WebSockets.Otp.Core.Utils;
 
@@ -43,6 +44,15 @@ public static class CSharpTrieCodeGenerator
             var chunks = new List<string>();
 
             var i = d;
+            while (i < b.Length - 8)
+            {
+                byte a1 = b[i], a2 = b[i + 1], a3 = b[i + 2], a4 = b[i + 3];
+
+                var packValue = Unsafe.As<byte, long>(ref b[i]);
+                chunks.Add($"(Unsafe.As<byte, long>(ref Unsafe.Add(ref refer, {i})) == {packValue}l)");
+                i += 4;
+            }
+
             while (i < b.Length - 4)
             {
                 byte a1 = b[i], a2 = b[i + 1], a3 = b[i + 2], a4 = b[i + 3];
@@ -61,11 +71,54 @@ public static class CSharpTrieCodeGenerator
             return $"return (a.Length == {b.Length} && {string.Join(" && ", chunks)}) ? {v.Index} : -1;";
         }
 
+        bool canPack8 = values.All(c => (c.Bytes.Length - d) > 8);
         bool canPack4 = values.All(c => (c.Bytes.Length - d) > 4);
         bool canPack3 = values.All(c => (c.Bytes.Length - d) > 3);
 
-        var map = new Dictionary<int, List<Value>>();
+        var map = new Dictionary<long, List<Value>>();
 
+        if (canPack8)
+        {
+            foreach (var value in values)
+            {
+                var b = value.Bytes;
+
+                if (d + 7 < b.Length)
+                {
+                    var packed = Unsafe.As<byte, long>(ref value.Bytes[d]);
+                    if (!map.TryGetValue(packed, out var list))
+                    {
+                        list = [];
+                        map[packed] = list;
+                    }
+                    list.Add(value);
+                    continue;
+                }
+
+                if (d < b.Length)
+                {
+                    int by = b[d];
+                    if (!map.TryGetValue(by, out var list))
+                    {
+                        list = [];
+                        map[by] = list;
+                    }
+                    list.Add(value);
+                }
+            }
+
+            var sb = new StringBuilder();
+            sb.Append($"if (a.Length < {d + 8}) return -1;");
+            sb.Append($"switch (Unsafe.As<byte, long>(ref Unsafe.Add(ref refer, {d}))) {{");
+            foreach (var kv in map)
+            {
+                sb.Append($"case {kv.Key}l: {{");
+                sb.Append(Build(kv.Value, d + 8));
+                sb.Append('}');
+            }
+            sb.Append("default: return -1;}");
+            return sb.ToString();
+        }
         if (canPack4)
         {
             foreach (var value in values)
