@@ -95,7 +95,7 @@ public sealed class InMemoryConnectionManager(ObjectPool<ArrayBufferWriter<byte>
         await Task.WhenAll(tasks);
     }
 
-    private ValueTask Send(string connectionId, WsMessage envelope, CancellationToken ct = default)
+    private async ValueTask Send(string connectionId, WsMessage envelope, CancellationToken ct = default)
     {
         if (!_store.TryGetValue(connectionId, out var connection))
             throw new ArgumentException($"Connection with id '{connectionId}' was not found.", nameof(connectionId));
@@ -105,7 +105,7 @@ public sealed class InMemoryConnectionManager(ObjectPool<ArrayBufferWriter<byte>
         {
             var serializer = connection.Serializer;
             serializer.SerializeMessage(envelope, messageBuffer);
-            return connection.Socket.SendAsync(messageBuffer.WrittenMemory, serializer.Type, true, ct);
+            await connection.Socket.SendAsync(messageBuffer.WrittenMemory, serializer.Type, true, ct);
         }
         finally
         {
