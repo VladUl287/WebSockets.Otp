@@ -18,8 +18,13 @@
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
+  "peerDependencies": {
+    "@fefruess/websockets.otp.serializer.core": "^0.0.6"
+  },
+  "devDependencies": {
+    "@fefruess/websockets.otp.serializer.core": "^0.0.6"
+  },
   "dependencies": {
-    "@fefruess/websockets.otp.serializer.core": "^0.0.5",
     "@msgpack/msgpack": "^3.1.3"
   }
 }
