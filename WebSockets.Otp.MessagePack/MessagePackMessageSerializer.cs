@@ -17,21 +17,24 @@ public sealed class MessagePackMessageSerializer(MessagePackSerializerOptions op
     {
         var writer = new MessagePackWriter(buffer);
 
-        writer.WriteArrayHeader(3);
-        writer.Write(envelope.Type.Value);
-
         switch (envelope)
         {
             case ResponseMessage m:
+                writer.WriteArrayHeader(3);
+                writer.Write(envelope.Type.Value);
                 writer.Write(m.CorrelationId);
                 MessagePackSerializer.Serialize(ref writer, m.Value, options);
                 break;
             case ErrorMessage m:
+                writer.WriteArrayHeader(4);
+                writer.Write(envelope.Type.Value);
                 writer.Write(m.CorrelationId);
                 writer.Write((int)m.Code);
                 writer.Write(m.Message);
                 break;
             case EventMessage m:
+                writer.WriteArrayHeader(3);
+                writer.Write(envelope.Type.Value);
                 writer.Write(m.Key);
                 MessagePackSerializer.Serialize(ref writer, m.Value, options);
                 break;
