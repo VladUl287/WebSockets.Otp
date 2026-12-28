@@ -1,5 +1,6 @@
 ﻿using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Logging;
+using System.Diagnostics;
 using System.Net.WebSockets;
 using WebSockets.Otp.Abstractions.Connection;
 using WebSockets.Otp.Abstractions.Contracts;
@@ -20,6 +21,11 @@ public sealed class DefaultConnectionHandler(
 {
     public async Task HandleAsync(HttpContext context, WsOptions options)
     {
+        var startTimestamp = Stopwatch.GetTimestamp();
+
+        WsTelemetry.ActiveConnections.Add(1);
+        WsTelemetry.TotalConnections.Add(1);
+
         var token = context.RequestAborted;
         if (token.IsCancellationRequested)
             return;
@@ -40,7 +46,26 @@ public sealed class DefaultConnectionHandler(
 
         logger.ConnectionEstablished(connection.Id, context);
 
-        await RunSessionAsync(connection, serializer, context, options, token);
+        var globalContext = contextFactory.Create(connection, context);
+        try
+        {
+            if (options.OnConnected is not null)
+                await options.OnConnected(globalContext);
+
+            await messageProcessor.Process(globalContext, serializer, options, token);
+        }
+        finally
+        {
+            await connectionManager.TryRemove(connection.Id, token);
+
+            if (options.OnDisconnected is not null)
+                await options.OnDisconnected(globalContext);
+
+            WsTelemetry.ActiveConnections.Add(-1);
+
+            var elapsedSeconds = Stopwatch.GetElapsedTime(startTimestamp).TotalSeconds;
+            WsTelemetry.ConnectionDuration.Record(elapsedSeconds);
+        }
     }
 
     private async ValueTask<Result<IMessageSerializer, Error>> NegotiateAsync(
@@ -73,26 +98,6 @@ public sealed class DefaultConnectionHandler(
         {
             logger.HandshakeThrew(ex, context);
             return new Error();
-        }
-    }
-
-    private async Task RunSessionAsync(
-        IWsConnection connection, IMessageSerializer serializer, HttpContext context, WsOptions options, CancellationToken token)
-    {
-        var globalContext = contextFactory.Create(connection, context);
-        try
-        {
-            if (options.OnConnected is not null)
-                await options.OnConnected(globalContext);
-
-            await messageProcessor.Process(globalContext, serializer, options, token);
-        }
-        finally
-        {
-            await connectionManager.TryRemove(connection.Id, token);
-
-            if (options.OnDisconnected is not null)
-                await options.OnDisconnected(globalContext);
         }
     }
 }

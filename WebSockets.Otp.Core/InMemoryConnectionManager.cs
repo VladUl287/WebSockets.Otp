@@ -2,6 +2,7 @@
 using System.Buffers;
 using System.Collections.Concurrent;
 using System.Collections.Immutable;
+using System.Diagnostics;
 using WebSockets.Otp.Abstractions.Connection;
 using WebSockets.Otp.Abstractions.Utils;
 
@@ -39,60 +40,75 @@ public sealed class InMemoryConnectionManager(ObjectPool<ArrayBufferWriter<byte>
 
     public async ValueTask Send(WsTarget target, WsMessage envelope, CancellationToken ct = default)
     {
-        if (target.IsSingleConnection)
+        var startTimestamp = Stopwatch.GetTimestamp();
+        try
         {
-            await Send(target.Connection, envelope, ct);
-            return;
-        }
-
-        if (target.IsSingleGroup)
-        {
-            await SendToGroup(target.Group, envelope, target.Exclude, ct);
-            return;
-        }
-
-        var requested = new HashSet<string>(target.Connections);
-        foreach (var group in target.Groups)
-        {
-            if (_groups.TryGetValue(group, out var groupConnections))
+            if (target.IsSingleConnection)
             {
-                foreach (var connectionId in groupConnections.Keys)
-                    requested.Add(connectionId);
+                await Send(target.Connection, envelope, ct);
+                return;
             }
+
+            if (target.IsSingleGroup)
+            {
+                await SendToGroup(target.Group, envelope, target.Exclude, ct);
+                return;
+            }
+
+            var requested = new HashSet<string>(target.Connections);
+            foreach (var group in target.Groups)
+            {
+                if (_groups.TryGetValue(group, out var groupConnections))
+                {
+                    foreach (var connectionId in groupConnections.Keys)
+                        requested.Add(connectionId);
+                }
+            }
+            if (target.Exclude is { Count: > 0 })
+            {
+                var excludeRequested = new HashSet<string>(target.Exclude);
+                requested.RemoveWhere(excludeRequested.Contains);
+            }
+
+            var grouped = _store.Values
+                .Where(c => target.IsBroadcast || requested.Contains(c.Id))
+                .GroupBy(c => c.Serializer);
+
+            var options = new ParallelOptions
+            {
+                MaxDegreeOfParallelism = Environment.ProcessorCount * 10,
+                CancellationToken = ct
+            };
+
+            var tasks = new List<Task>();
+
+            foreach (var connections in grouped)
+            {
+                var serializer = connections.Key;
+
+                var messageBuffer = objectPool.Get();
+                serializer.SerializeMessage(envelope, messageBuffer);
+
+                var sends = Parallel.ForEachAsync(connections, options,
+                    (conn, ct) =>
+                    {
+                        WsTelemetry.MessagesSent.Add(1);
+                        WsTelemetry.BytesSent.Add(messageBuffer.WrittenMemory.Length);
+
+                        return conn.Socket.SendAsync(messageBuffer.WrittenMemory, serializer.Type, true, ct);
+                    });
+
+                var withCleanup = RunWithCleanup(sends, messageBuffer, objectPool);
+                tasks.Add(withCleanup);
+            }
+
+            await Task.WhenAll(tasks);
         }
-        if (target.Exclude is { Count: > 0 })
+        finally
         {
-            var excludeRequested = new HashSet<string>(target.Exclude);
-            requested.RemoveWhere(excludeRequested.Contains);
+            var elapsedMs = Stopwatch.GetElapsedTime(startTimestamp).TotalMilliseconds;
+            WsTelemetry.SendDuration.Record(elapsedMs);
         }
-
-        var grouped = _store.Values
-            .Where(c => target.IsBroadcast || requested.Contains(c.Id))
-            .GroupBy(c => c.Serializer);
-
-        var options = new ParallelOptions
-        {
-            MaxDegreeOfParallelism = Environment.ProcessorCount * 10,
-            CancellationToken = ct
-        };
-
-        var tasks = new List<Task>();
-
-        foreach (var connections in grouped)
-        {
-            var serializer = connections.Key;
-
-            var messageBuffer = objectPool.Get();
-            serializer.SerializeMessage(envelope, messageBuffer);
-
-            var sends = Parallel.ForEachAsync(connections, options,
-                (conn, ct) => conn.Socket.SendAsync(messageBuffer.WrittenMemory, serializer.Type, true, ct));
-
-            var withCleanup = RunWithCleanup(sends, messageBuffer, objectPool);
-            tasks.Add(withCleanup);
-        }
-
-        await Task.WhenAll(tasks);
     }
 
     private async ValueTask Send(string connectionId, WsMessage envelope, CancellationToken ct = default)
@@ -109,6 +125,9 @@ public sealed class InMemoryConnectionManager(ObjectPool<ArrayBufferWriter<byte>
         }
         finally
         {
+            WsTelemetry.MessagesSent.Add(1);
+            WsTelemetry.BytesSent.Add(messageBuffer.WrittenMemory.Length);
+
             objectPool.Return(messageBuffer);
         }
     }
@@ -141,6 +160,9 @@ public sealed class InMemoryConnectionManager(ObjectPool<ArrayBufferWriter<byte>
                 {
                     if (excluded.Contains(conn.Id))
                         return ValueTask.CompletedTask;
+
+                    WsTelemetry.MessagesSent.Add(1);
+                    WsTelemetry.BytesSent.Add(messageBuffer.WrittenMemory.Length);
 
                     return conn.Socket.SendAsync(messageBuffer.WrittenMemory, serializer.Type, true, ct);
                 });
