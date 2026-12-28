@@ -52,9 +52,14 @@ public sealed class MessagePackMessageSerializer(MessagePackSerializerOptions op
         if (count != 3)
             throw new FormatException($"Headers array must have 3 elements, got {count}.");
 
-        if (reader.NextMessagePackType != MessagePackType.Integer)
-            throw new FormatException("Header 'id' must be an integer.");
-        var id = reader.ReadUInt32();
+        var id = CorrelationId.Empty;
+        if (!reader.TryReadNil())
+        {
+            if (reader.NextMessagePackType != MessagePackType.Integer)
+                throw new FormatException("Header 'id' must be an integer.");
+
+            id = new CorrelationId(reader.ReadUInt32());
+        }
 
         if (reader.NextMessagePackType != MessagePackType.String)
             throw new FormatException("Header 'key' must be a string.");
@@ -76,6 +81,6 @@ public sealed class MessagePackMessageSerializer(MessagePackSerializerOptions op
         var valEnd = (int)reader.Consumed;
         var value = data[valStart..valEnd];
 
-        return new((CorrelationId)id, key, value);
+        return new(id, key, value);
     }
 }
