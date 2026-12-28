@@ -1,5 +1,4 @@
-import { jsonSerializer } from "@fefruess/websockets.otp.json"
-import { MessageType, WsError, type Encoded, type MessageSerializer } from "@fefruess/websockets.otp.serializer.core"
+import { jsonSerializer, MessageType, WsError, type Encoded, type MessageSerializer } from "@websockets.otp.js/serializer.core"
 import { usePendingRegistry, type PendingRegistry } from "./pending.js"
 import { buildSchedule } from "./schedule.js"
 import { type ConnectionState } from "./types.js"

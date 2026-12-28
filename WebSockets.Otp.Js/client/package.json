@@ -46,6 +46,6 @@
     "vitest": "^5.1.2"
   },
   "dependencies": {
-    "@fefruess/websockets.otp.json": "^0.0.7"
+    "@websockets.otp.js/serializer.core": "^0.0.1"
   }
 }

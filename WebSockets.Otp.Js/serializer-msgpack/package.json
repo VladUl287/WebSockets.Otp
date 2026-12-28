@@ -1,6 +1,6 @@
 {
-  "name": "@fefruess/websockets.otp.msgpack",
-  "version": "0.0.5",
+  "name": "@websockets.otp.js/msgpack",
+  "version": "0.0.1",
   "type": "module",
   "license": "MIT",
   "main": "./dist/index.js",
@@ -19,10 +19,10 @@
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "peerDependencies": {
-    "@fefruess/websockets.otp.serializer.core": "^0.0.6"
+    "@websockets.otp.js/serializer.core": "^0.0.1"
   },
   "devDependencies": {
-    "@fefruess/websockets.otp.serializer.core": "^0.0.6"
+    "@websockets.otp.js/serializer.core": "^0.0.1"
   },
   "dependencies": {
     "@msgpack/msgpack": "^3.1.3"
