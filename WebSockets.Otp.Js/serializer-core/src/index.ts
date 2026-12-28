@@ -36,7 +36,7 @@ export type ServerMessage =
     | { type: typeof MessageType.error; id: number; code: WsErrorCode; message: string }
     | { type: typeof MessageType.event; key: string; value: unknown }
 
-export type RequestMessage<T> = { id: number; key: string; value: T }
+export type RequestMessage<T> = { id?: number; key: string; value: T }
 
 export type Encoded = string | ArrayBuffer | Uint8Array<ArrayBuffer>
 

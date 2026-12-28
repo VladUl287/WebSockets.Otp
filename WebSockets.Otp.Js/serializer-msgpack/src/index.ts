@@ -18,17 +18,8 @@ export const msgPackSerializer = (options?: {
             return decoder.decode(typeof data === "string" ? textEncoder.encode(data) : data)
         },
 
-        serializeRequest: (data) => {
-            if (data === null) throw new TypeError('data is null/undefined')
-
-            if (!Number.isInteger(data.id) || data.id < 0 || data.id > 0xffffffff)
-                throw new TypeError(`id must be uint32, got ${data.id}`)
-
-            if (typeof data.key !== 'string')
-                throw new TypeError(`key must be a string, got ${typeof data.key}`)
-
-            return encoder.encode([data.id, data.key, data.value])
-        },
+        serializeRequest: (data) => encoder.encode([data.id ?? null, data.key, data.value]),
+        
         deserializeServer: (data) => {
             const [type, a, b, c] = decoder.decode(typeof data === "string" ? textEncoder.encode(data) : data) as [number, unknown, unknown, unknown]
 

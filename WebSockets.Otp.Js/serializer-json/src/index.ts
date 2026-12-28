@@ -22,7 +22,10 @@ export const jsonSerializer = (): MessageSerializer => {
         deserialize: (data) => JSON.parse(typeof data === "string" ? data : decoder.decode(data)),
 
         serializeRequest: (data) => {
-            return `{"id":${data.id},"key":"${data.key}","value":${JSON.stringify(data.value)}}`
+            if (data.id) {
+                return `{"id":${data.id},"key":"${data.key}","value":${JSON.stringify(data.value)}}`
+            }
+            return `{"key":"${data.key}","value":${JSON.stringify(data.value)}}`
         },
         deserializeServer: (data) => {
             const result = JSON.parse(typeof data === "string" ? data : decoder.decode(data))
