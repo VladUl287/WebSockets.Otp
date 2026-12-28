@@ -1,5 +1,5 @@
 import { jsonSerializer } from "@fefruess/websockets.otp.json"
-import { MessageType, WsError, type Encoded, type MessageSerializer, type ServerMessage } from "@fefruess/websockets.otp.serializer.core"
+import { MessageType, WsError, type Encoded, type MessageSerializer } from "@fefruess/websockets.otp.serializer.core"
 import { usePendingRegistry, type PendingRegistry } from "./pending.js"
 import { buildSchedule } from "./schedule.js"
 import { type ConnectionState } from "./types.js"
@@ -300,7 +300,7 @@ export const useWsClient = (options: WsClientOptions): WsClient => {
             throw new Error("Client is not connected")
         }
 
-        const message = serializer.serializeRequest({ id: 0, key, value })
+        const message = serializer.serializeRequest({ key, value })
         ws.send(message)
     }
 

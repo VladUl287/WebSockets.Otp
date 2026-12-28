@@ -46,6 +46,6 @@
     "vitest": "^5.1.2"
   },
   "dependencies": {
-    "@fefruess/websockets.otp.json": "^0.0.5"
+    "@fefruess/websockets.otp.json": "^0.0.7"
   }
 }
